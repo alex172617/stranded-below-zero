@@ -319,8 +319,24 @@ export class Structures {
       const [wx, wz] = f.world(-2.8, 1.6);
       this.col.addCircle(wx, wz, 0.5, f.oy, f.oy + 1.2);
     }
-    // cot
-    f.box(0.9, 0.45, 2.0, M.cot, 2.9, fl, 1.1, { collide: true });
+    // Bunk in the south-east corner, head against the south wall: modelled in Blender
+    // (scripts/blender/props.py; head at -z in the model, so it is turned around).
+    {
+      const bx = 2.92;
+      const bz = 1.6;
+      const bunk = await assets.gltf('bunk');
+      const o = bunk?.scene.getObjectByName('bunk')?.clone(true);
+      if (o) {
+        o.position.set(bx, fl, bz);
+        o.rotation.y = Math.PI;
+        o.traverse((c) => ((c as THREE.Mesh).isMesh ? ((c.castShadow = true), (c.receiveShadow = true)) : null));
+        f.group.add(o);
+        const [wx, wz] = f.world(bx, bz);
+        this.col.addBox(wx, wz, 0.5, 1.03, -ry, f.oy + fl, f.oy + fl + 0.55);
+      } else f.box(0.9, 0.45, 2.0, M.cot, bx, fl, bz, { collide: true });
+      // Where you lie down (the model's sleep_point, turned with it).
+      this.anchor(f, 'cabin-bunk', bx, fl + 0.6, bz + 0.35);
+    }
     // shelves on north wall
     f.box(2.2, 0.04, 0.35, M.deck, 0.6, fl + 1.3, -D / 2 + 0.35);
     f.box(2.2, 0.04, 0.35, M.deck, 0.6, fl + 1.75, -D / 2 + 0.35);

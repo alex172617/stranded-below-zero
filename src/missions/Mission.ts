@@ -449,7 +449,7 @@ export class Mission {
       },
     });
     I.add({
-      id: 'cabin-bed', position: this.anchorPos('cabin-blanket').add(new THREE.Vector3(0.4, -0.2, 0)), radius: 0.6,
+      id: 'cabin-bed', position: this.anchorPos('cabin-bunk'), radius: 0.6,
       enabled: () => true,
       prompt: () => (!this.restIsOvernight() ? 'Rest a while' : this.g.env.lightLevel() === 'day' ? 'Wait out the storm here' : 'Bed down for the night'),
       action: () => this.restDialog('cabin'),
@@ -713,7 +713,7 @@ export class Mission {
             step('Dry clothes', s.wetness < 30, '(change into the dry base layers)'),
             step('Emergency blanket', inv.has('blanket'), '(optional, on the crate in the cabin)'),
           ];
-          hint = 'Then sleep on the cot until morning';
+          hint = 'Then sleep on the bunk until morning';
         }
         break;
       case 2:

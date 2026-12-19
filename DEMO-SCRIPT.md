@@ -22,7 +22,7 @@ Tip: a full run is longer than three minutes, so record the segments separately 
 - Step outside to the woodpile. The blizzard is arriving: visibility collapses, the wind howls and snow streaks past. Take firewood.
 - Back inside, melt snow on the stove (a decision is recorded).
 - Optional: select the camp stove on the hotbar and press its key again to **Melt snow** indoors. A warning dialog explains that the stove has no chimney. Pick **Take it outside first**.
-- Use the cot. The dialog weighs your preparation against the night ahead. Sleep until first light.
+- Use the bunk in the corner. The dialog weighs your preparation against the night ahead. Sleep until first light.
 
 ## 1:30 – 2:00 · Cut Off
 

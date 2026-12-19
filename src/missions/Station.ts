@@ -33,7 +33,7 @@ export class Station {
   riding = false;
   readonly sledGroup = new THREE.Group();
   private genGroup = new THREE.Group();
-  private intakeSnow: THREE.Mesh | null = null;
+  private intakeSnow: THREE.Object3D | null = null;
   private genLamp: THREE.MeshStandardMaterial | null = null;
   private bulbMat: THREE.MeshStandardMaterial | null = null;
   private genPos = new THREE.Vector3();
@@ -45,7 +45,7 @@ export class Station {
   constructor(private g: Game, private m: Mission) {}
 
   async setup() {
-    this.buildGenerator();
+    await this.buildGenerator();
     this.buildSled();
     this.setLights(true);
   }
@@ -62,7 +62,7 @@ export class Station {
     return this.g.world.structures.anchors.get('cabin-door')?.parent ?? null;
   }
 
-  private buildGenerator() {
+  private async buildGenerator() {
     const g = this.g;
     const cab = this.cabinFrame();
     if (!cab) return;
@@ -95,45 +95,117 @@ export class Station {
       return o;
     };
     const wood = snowy(0x5a4632, 0.9);
-    const steel = snowy(0x3c4a3e, 0.55, 0.4);
     const dark = new THREE.MeshStandardMaterial({ color: 0x1e1f21, roughness: 0.6, metalness: 0.5 });
-    // Skids and deck
-    box(0.12, 0.14, 1.5, wood, -0.45, 0, 0);
-    box(0.12, 0.14, 1.5, wood, 0.45, 0, 0);
-    box(1.2, 0.06, 1.4, wood, 0, 0.14, 0);
-    // Generator: engine block in a tube frame, fuel tank on top, muffler
-    box(0.95, 0.55, 0.6, steel, 0, 0.2, 0);
-    box(0.7, 0.18, 0.42, snowy(0xa8822c, 0.5, 0.3), 0.05, 0.75, 0);
-    box(0.05, 0.05, 0.05, dark, 0.3, 0.93, 0.1);
-    for (const [x, z] of [[-0.5, -0.33], [0.5, -0.33], [-0.5, 0.33], [0.5, 0.33]]) box(0.04, 0.8, 0.04, dark, x, 0.2, z);
-    const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.4, 12), dark);
-    muffler.rotation.z = Math.PI / 2;
-    muffler.position.set(-0.62, 0.55, 0.1);
-    G.add(muffler);
-    // Pull-start handle and control panel with a run lamp
-    box(0.12, 0.03, 0.03, dark, 0.3, 0.5, 0.31);
-    box(0.3, 0.2, 0.02, dark, -0.2, 0.42, 0.31);
-    this.genLamp = new THREE.MeshStandardMaterial({ color: 0x1c2a1c, emissive: 0x39ff6a, emissiveIntensity: 0 });
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), this.genLamp);
-    lamp.position.set(-0.28, 0.55, 0.325);
-    G.add(lamp);
-    // Lean-to roof on four posts
-    // Each post stands in the snow at its own corner, up to the roof.
-    for (const [x, z] of [[-0.8, -0.85], [0.8, -0.85], [-0.8, 0.85], [0.8, 0.85]]) {
-      const top = z < 0 ? 1.7 : 1.45;
+    // The generator on its timber skid sled, and the corrugated roof of its lean-to:
+    // modelled in Blender (scripts/blender/props.py). Node positions in the model:
+    // intake grille (0.214, 0.638, 0.474), cable gland (-0.104, 0.407, 0.594).
+    const gltf = await g.assets.gltf('station_generator');
+    const unit = gltf?.scene.getObjectByName('generator');
+    const intake = new THREE.Vector3(0.214, 0.638, 0.474);
+    let cablePort = new THREE.Vector3(-0.104, 0.407, 0.594);
+    if (gltf && unit) {
+      const o = unit.clone(true);
+      o.traverse((c) => {
+        const mesh = c as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (mat.name === 'run_lamp') {
+          this.genLamp = mat.clone();
+          this.genLamp.emissive.set(0x39ff6a);
+          this.genLamp.emissiveIntensity = 0;
+          mesh.material = this.genLamp;
+        } else mesh.material = addSnow(mat.clone(), { amount: 0.9, from: 0.3, to: 0.7 });
+      });
+      G.add(o);
+      o.updateMatrixWorld(true);
+      const port = o.getObjectByName('cable_port');
+      if (port) cablePort = G.worldToLocal(port.getWorldPosition(new THREE.Vector3()));
+      const it = o.getObjectByName('intake');
+      if (it) intake.copy(G.worldToLocal(it.getWorldPosition(new THREE.Vector3())));
+    } else {
+      // Fallback if the model fails to load: skids, engine block, tank, frame, muffler and panel from boxes.
+      const steel = snowy(0x3c4a3e, 0.55, 0.4);
+      box(0.12, 0.14, 1.5, wood, -0.45, 0, 0);
+      box(0.12, 0.14, 1.5, wood, 0.45, 0, 0);
+      box(1.2, 0.06, 1.4, wood, 0, 0.14, 0);
+      box(0.95, 0.55, 0.6, steel, 0, 0.2, 0);
+      box(0.7, 0.18, 0.42, snowy(0xa8822c, 0.5, 0.3), 0.05, 0.75, 0);
+      for (const [x, z] of [[-0.5, -0.33], [0.5, -0.33], [-0.5, 0.33], [0.5, 0.33]]) box(0.04, 0.8, 0.04, dark, x, 0.2, z);
+      box(0.3, 0.2, 0.02, dark, -0.2, 0.42, 0.31);
+      this.genLamp = new THREE.MeshStandardMaterial({ color: 0x1c2a1c, emissive: 0x39ff6a, emissiveIntensity: 0 });
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), this.genLamp);
+      lamp.position.set(-0.28, 0.55, 0.325);
+      G.add(lamp);
+      intake.set(0.05, 0.39, 0.45);
+      cablePort = new THREE.Vector3(0, 0.3, 0.5);
+    }
+    // Lean-to: four posts in the snow, the roof sloping down toward the cabin side (+z).
+    // The roof's two purlins run across at z = ±0.7, so the posts stand under them.
+    const ROOF_Y = 1.575; // underside of the purlins at z = 0
+    const SLOPE = Math.tan(0.13);
+    for (const [x, z] of [[-0.8, -0.7], [0.8, -0.7], [-0.8, 0.7], [0.8, 0.7]]) {
+      const top = ROOF_Y - z * SLOPE;
       const foot = groundLocal(x, z) - 0.12;
       box(0.08, top - foot, 0.08, wood, x, foot, z);
     }
-    const roof = box(1.9, 0.05, 2.0, snowy(0x6b6259, 0.6, 0.5), 0, 1.55, 0);
-    roof.rotation.x = -0.13;
-    // Drifted snow packed against the air intake (the side facing the cabin)
-    this.intakeSnow = box(0.9, 0.5, 0.35, new THREE.MeshStandardMaterial({ color: 0xeef3fa, roughness: 0.9 }), 0.05, 0.14, 0.45);
+    const roofSrc = gltf?.scene.getObjectByName('shelter_roof');
+    if (roofSrc) {
+      const roof = roofSrc.clone(true);
+      const rb = new THREE.Box3().setFromObject(roof);
+      roof.position.set(0, 0, 0);
+      roof.rotation.set(0.13, 0, 0);
+      // Origin at the sheet's centre: lift it so the purlins' underside meets the posts.
+      roof.position.y = ROOF_Y + (roofSrc.position.y - rb.min.y);
+      roof.traverse((c) => {
+        const mesh = c as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.material = addSnow((mesh.material as THREE.MeshStandardMaterial).clone(), { amount: 1, from: 0.3, to: 0.7 });
+      });
+      G.add(roof);
+    } else {
+      const roof = box(1.9, 0.05, 2.0, snowy(0x6b6259, 0.6, 0.5), 0, ROOF_Y, 0);
+      roof.rotation.x = 0.13;
+    }
+    // Drifted snow packed into the air intake grille (the side facing the cabin), with spill
+    // below it: lumpy, flat-backed drifts, not balls. It blows in with the storm and is dug out in play.
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xc9d3de, roughness: 1 });
+    const drift = (sx: number, sy: number, sz: number, x: number, y: number, z: number, seed: number) => {
+      const geo = new THREE.SphereGeometry(1, 28, 18); // indexed, so the normals come out smooth
+      const v = new THREE.Vector3();
+      const pa = geo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pa.count; i++) {
+        v.fromBufferAttribute(pa, i);
+        const n = 1 + 0.1 * Math.sin(v.x * 4.1 + seed) * Math.cos(v.y * 3.7 - seed) + 0.05 * Math.sin(v.z * 7.3 + seed * 2);
+        v.multiplyScalar(n);
+        if (v.z < -0.2) v.z = -0.2; // pressed flat against the grille
+        if (v.y < -0.55) v.y = -0.55; // settled flat underneath
+        pa.setXYZ(i, v.x, v.y, v.z);
+      }
+      geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, snowMat);
+      m.scale.set(sx, sy, sz);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    };
+    this.intakeSnow = new THREE.Group();
+    this.intakeSnow.add(
+      drift(0.14, 0.19, 0.065, intake.x - 0.02, intake.y - 0.07, intake.z, 1.3),
+    );
+    this.intakeSnow.visible = this.powerLost && this.gen.snow;
+    G.add(this.intakeSnow);
     // Cable to the cabin wall
     const wall = cab.localToWorld(new THREE.Vector3(1.0, 0, -2.9));
     // Lying on the snow all the way, not strung straight through the air or the ground.
-    const a = new THREE.Vector3(0, 0, 0.5);
+    // From the panel's cable gland down to the snow, then lying on it all the way.
+    const a = new THREE.Vector3(cablePort.x, 0, cablePort.z + 0.25);
     const b = G.worldToLocal(wall.clone());
-    const cablePts: THREE.Vector3[] = [];
+    const cablePts: THREE.Vector3[] = [cablePort.clone()];
     const steps = Math.max(2, Math.ceil(a.distanceTo(b) / 0.5));
     for (let i = 0; i <= steps; i++) {
       const q = a.clone().lerp(b, i / steps);
@@ -240,6 +312,7 @@ export class Station {
     this.power = s.power;
     this.powerLost = s.powerLost;
     this.setLights(s.power);
+    if (this.intakeSnow) this.intakeSnow.visible = this.powerLost && this.gen.snow;
     if (!this.gen.snow) this.intakeSnow?.removeFromParent();
   }
 
@@ -248,6 +321,7 @@ export class Station {
     this.power = on;
     if (!on) {
       this.powerLost = true;
+      if (this.intakeSnow && this.gen.snow) this.intakeSnow.visible = true;
       this.flickerT = 0;
     } else this.setLights(true);
   }
