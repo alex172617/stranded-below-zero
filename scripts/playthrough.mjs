@@ -10,7 +10,7 @@
 //  risky    skips the crate, lights the camp stove inside the cabin and
 //           sleeps with it burning (ends Lost)
 //  sheltered careful start; restarts the generator, hears Dispatch, lives
-//           through three more nights at the cabin, waits for the day-5 welfare
+//           through two more nights at the cabin, waits for the day-4 welfare
 //           flight and boards at the landing clearing
 //  selfrescue careful start; repairs the snowmachine and rides out the trail
 // Requires the dev server (npm run dev) on http://127.0.0.1:5173/, or URL=...

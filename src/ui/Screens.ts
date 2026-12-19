@@ -350,7 +350,7 @@ export class Screens {
       h('p', {}, 'Survive, get word out, and get out safely. A blizzard arrives early, your pickup is cancelled and the station goes dark. Get through the storm and the night, then choose your way out:'),
       h('ul', { class: 'howto-list' },
         h('li', {}, h('b', {}, 'Rescued.'), ' Repair Relay Tower 3 on the east ridge, transmit a distress call and signal the helicopter at Ridge Meadow.'),
-        h('li', {}, h('b', {}, 'Sheltered.'), ' Restart the station generator, hear Dispatch on the radio, then survive at the cabin until the welfare flight on day 5: three more nights, each needing firewood, food and water.'),
+        h('li', {}, h('b', {}, 'Sheltered.'), ' Restart the station generator, hear Dispatch on the radio, then survive at the cabin until the welfare flight on day 4: two more nights, each needing firewood, food and water.'),
         h('li', {}, h('b', {}, 'Self-Rescue.'), ' Repair the old snowmachine at the survey camp and ride out the Winter Trail, in daylight and out of the storm.'),
       ),
       h('p', {}, 'There are no waypoint markers. Use trail signs, landmarks, the printed map (it does not show where you are) and your compass. Whiteout snow hides the trail; deep snow off it is slow and tiring.'),

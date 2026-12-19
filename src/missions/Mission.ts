@@ -97,11 +97,11 @@ export const OBJECTIVE_PATHS: Record<string, string[]> = {
 };
 
 /**
- * Earliest the welfare flight reaches the landing clearing: day five, 11:00. The front
- * stalls over the pass, so staying put means three more nights (after the first) on your
+ * Earliest the welfare flight reaches the landing clearing: day four, 11:00. The front
+ * stalls over the pass, so staying put means two more nights (after the first) on your
  * own: firewood, food and water for each of them.
  */
-const WELFARE_FLIGHT = 4 * 24 * 60 + 11 * 60;
+const WELFARE_FLIGHT = 3 * 24 * 60 + 11 * 60;
 /** Within this many minutes of the welfare flight, the cabin offers to wait for it. */
 const WELFARE_WAIT = 6 * 60;
 
@@ -892,8 +892,8 @@ export class Mission {
         ['Survive until the helicopter can fly', this.heli !== 'none' && this.heli !== 'grounded'],
         ['Signal it at Ridge Meadow and climb aboard', c.has('board')],
       ]),
-      way('Wait it out', 'Nothing can fly to you for days. If you can keep yourself alive at the cabin until then, a welfare flight checks the landing clearing on day 5.', [
-        [this.flightAt !== null ? `Get through every night until the flight (${this.nightsUntilFlight()} still to go)` : 'Get through every night until day 5', this.flightAt !== null && this.nightsUntilFlight() === 0],
+      way('Wait it out', 'Nothing can fly to you for days. If you can keep yourself alive at the cabin until then, a welfare flight checks the landing clearing on day 4.', [
+        [this.flightAt !== null ? `Get through every night until the flight (${this.nightsUntilFlight()} still to go)` : 'Get through every night until day 4', this.flightAt !== null && this.nightsUntilFlight() === 0],
         ['Be at the landing clearing and signal it', c.has('board') && this.heliZone === 'lz'],
       ], 'Long and hard: the station has about two days of food and firewood. Fell dead trees, set snares and hunt to last.'),
       way('Self-rescue', 'Leave on your own. Nobody will know where you are.', [
@@ -1428,7 +1428,7 @@ export class Mission {
       if (heldNight) this.say('You', warmthEnd > 60 ? 'Morning. Clear and still. They can fly today.' : 'I made it through. Barely. The sky is clear: they can fly.', 4500, 'thought', 1.5);
       else if (this.awaitingWelfare()) {
         const left = this.nightsUntilFlight();
-        this.say('You', left > 0 ? `Day ${Math.floor(env.time / 1440) + 1}. ${left} more night${left === 1 ? '' : 's'} before the flight. ${warmthEnd > 60 ? 'Wood and food first.' : 'I cannot take many more nights like that.'}` : 'Day five. They are coming today. Get to the landing clearing.', 5000, 'thought', 1.5);
+        this.say('You', left > 0 ? `Day ${Math.floor(env.time / 1440) + 1}. ${left} more night${left === 1 ? '' : 's'} before the flight. ${warmthEnd > 60 ? 'Wood and food first.' : 'I cannot take many more nights like that.'}` : 'Day four. They are coming today. Get to the landing clearing.', 5000, 'thought', 1.5);
       } else this.say('You', warmthEnd > 60 ? 'The wind has dropped. The storm has passed.' : 'I barely slept. So cold. The storm has passed, at least.', 4500, 'thought', 1.5);
     }, 1300);
   }

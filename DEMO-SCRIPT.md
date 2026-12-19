@@ -27,7 +27,7 @@ Tip: a full run is longer than three minutes, so record the segments separately 
 ## 1:30 – 2:00 · Cut Off
 
 - Wake at 09:10 in the dark. Behind the cabin, the generator is dead: dig the snow out of its intake, fit a new spark plug from the equipment shed, carry a fuel can back from the abandoned research camp, refuel and pull-start it. The cabin light comes back.
-- Use the radio. Dispatch can be heard but cannot hear you: Relay Three is down. They say the front has stalled over the pass: the first welfare flight cannot reach the landing clearing until day 5.
+- Use the radio. Dispatch can be heard but cannot hear you: Relay Three is down. They say the front has stalled over the pass: the first welfare flight cannot reach the landing clearing until day 4.
 - Say: "Now you choose: stay put, fix the relay, or try to get out on your own."
 
 ## 2:00 – 2:30 · The Last Signal and Extraction

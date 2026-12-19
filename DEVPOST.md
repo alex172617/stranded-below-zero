@@ -21,7 +21,7 @@ A helicopter drops you at a remote research station in the Alaska backcountry in
 - get water by melting snow, not eating it;
 - avoid running a camp stove indoors (carbon monoxide);
 - in the morning, restart the station generator and try the radio;
-- then choose: dig in and survive until day 5 for the welfare flight Dispatch promises, cross a half-frozen river to repair the relay and call for help, or repair an old snowmachine and ride out on your own (rated risky, because nobody knows your route).
+- then choose: dig in and survive until day 4 for the welfare flight Dispatch promises, cross a half-frozen river to repair the relay and call for help, or repair an old snowmachine and ride out on your own (rated risky, because nobody knows your route).
 
 The survival systems are connected and shown plainly on the HUD:
 - body heat depends on wind chill (the NWS formula), clothing insulation and wetness;
