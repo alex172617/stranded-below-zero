@@ -260,7 +260,19 @@ export async function makeItemModel(id: string, assets: Assets): Promise<THREE.O
       break;
     }
     case 'axe': {
-      // Hickory handle lying flat, forged head with a bright honed edge.
+      // The camp hatchet built in Blender (scripts/blender/hatchet.py): lying flat, handle
+      // along X with the head at +X, the edge toward +Z, resting on y = 0.
+      const gl = await assets.gltf('hatchet');
+      const model = gl?.scene.getObjectByName('hatchet');
+      if (model) {
+        const s = model.clone(true);
+        s.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
+        });
+        g.add(s);
+        break;
+      }
+      // Fallback if the model fails to load: hickory handle, forged head with a bright edge.
       const handle = mesh(new THREE.CylinderGeometry(0.014, 0.017, 0.38, 8), std(0x8a6a44, 0.7), 0, 0.017, 0);
       handle.rotation.z = Math.PI / 2;
       const steel = std(0x3b3f44, 0.45, 0.85);

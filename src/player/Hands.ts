@@ -155,7 +155,7 @@ interface ItemGrip {
 const BACK: [number, number, number] = [0.55, 0.8, 0.25];
 const ITEM_GRIPS: Record<string, ItemGrip> = {
   flashlight: { cat: 'power', axis: [1, 0, 0], up: [0, 1, 0], at: [0.045, 0.02, 0], r: 0.016, len: 0.05, p: [0.2, -0.1, -0.42], fwd: [-0.38, 0.22, -0.9], back: BACK },
-  axe: { cat: 'power', axis: [-1, 0, 0], up: [0, 0, 1], at: [-0.12, 0.017, 0], r: 0.0155, len: 0.06, p: [0.2, -0.12, -0.43], fwd: [-0.25, 0.85, -0.45], back: [0.75, 0.15, 0.6] },
+  axe: { cat: 'power', axis: [-1, 0, 0], up: [0, 0, 1], at: [-0.12, 0.0135, 0], r: 0.012, len: 0.06, p: [0.2, -0.12, -0.43], fwd: [-0.25, 0.85, -0.45], back: [0.75, 0.15, 0.6] },
   flare: { cat: 'power', axis: [-1, 0, 0], up: [0, 1, 0], at: [-0.06, 0.018, 0], r: 0.018, len: 0.05, p: [0.2, -0.1, -0.42], fwd: [-0.35, 0.55, -0.75], back: BACK },
   water: { cat: 'bottle', axis: [0, -1, 0], up: [1, 0, 0], at: [0, 0.1, 0], r: 0.038, len: 0.08, p: [0.2, -0.1, -0.43], fwd: [-0.1, 1, -0.1], back: [0.8, 0.05, 0.6] },
   campstove: { cat: 'bottle', axis: [0, -1, 0], up: [1, 0, 0], at: [0, 0.05, 0], r: 0.055, len: 0.05, p: [0.21, -0.11, -0.45], fwd: [-0.1, 1, -0.1], back: [0.8, 0.05, 0.6] },

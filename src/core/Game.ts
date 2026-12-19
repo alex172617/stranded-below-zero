@@ -220,7 +220,7 @@ export class Game {
   }
 
   /** Models the mission and wildlife add after the world is built (loaded here once; the loader caches them). */
-  private static readonly MISSION_MODELS = ['station_generator', 'vintage_flashlight', 'vintage_radio_transceiver', 'wooden_crate_02', 'tree_stump_01', 'moose', 'caribou', 'grizzly', 'hare'];
+  private static readonly MISSION_MODELS = ['station_generator', 'vintage_flashlight', 'vintage_radio_transceiver', 'wooden_crate_02', 'tree_stump_01', 'hatchet', 'moose', 'caribou', 'grizzly', 'hare'];
 
   /** Sends every texture in the scene (hidden objects too) and in the mission's models to the GPU now. */
   private async warmTextures() {
