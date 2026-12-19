@@ -750,7 +750,6 @@ export class Mission {
       case 1:
         if (!this.completed.has('broadcast')) {
           text = 'Listen to the emergency broadcast';
-          why = 'The radio is crackling. Someone is trying to reach the station.';
           hint = 'The station radio is on the table inside';
         } else {
           // The same checks as the night itself (see overnight()).
