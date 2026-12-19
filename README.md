@@ -2,6 +2,8 @@
 
 **An interactive winter emergency survival simulator.** A winter edition of STRANDED, built for Hackstead: Winterfest (theme: Winter Emergency Services).
 
+**Play it in your browser: https://stranded-below-zero.pages.dev** (desktop Chrome, Edge or Firefox with WebGL2; keyboard and mouse; the first load downloads about 50 MB).
+
 It is December in the Alaska backcountry. A helicopter drops you at Caribou Fork Research Station, far from any road, for three days of fieldwork. Then an emergency broadcast comes over the station radio: the blizzard is arriving hours early, your pickup is cancelled, and the station's power and radio go dead mid-call. Your goal is to survive, get word out and arrange a safe way home.
 
 | Chapter | What happens |

@@ -6,6 +6,8 @@
 
 **Event:** Hackstead: Winterfest. Theme: Winter Emergency Services.
 
+**Play it:** https://stranded-below-zero.pages.dev (desktop browser with WebGL2, keyboard and mouse).
+
 ## Inspiration
 
 Winter emergencies are usually not one dramatic moment. They are a chain of ordinary decisions: whether to put the hat on now, whether to bring in more firewood before dark, whether to run a camp stove indoors because it is cold. Agencies like the CDC, the National Weather Service, Ready.gov and the Red Cross publish clear guidance, but reading a list is different from choosing under pressure. We wanted a game where those choices have consequences you feel, followed by a debrief that explains each one and links to the official guidance.
@@ -66,7 +68,7 @@ Below Zero is built on the author's earlier project, STRANDED, a wilderness surv
 
 ## Built with
 
-three.js, TypeScript, Vite, Vitest, Playwright, Web Audio API, Poly Haven (CC0 assets), Blender (for two procedural models in the original STRANDED)
+three.js, TypeScript, Vite, Vitest, Playwright, Web Audio API, Poly Haven (CC0 assets), Blender (headless, scripted: the helicopter, the animals, the first-person hands, the generator, the bunk and the hatchet), Cloudflare Pages (hosting)
 
 ## Disclaimer
 
