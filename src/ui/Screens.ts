@@ -5,7 +5,7 @@ import { applyPreset, type Preset, type Settings } from '../core/Settings';
 import { DISCLAIMER } from '../education/principles';
 import { NAME_MAX, SOFT_LIMIT, HARD_LIMIT, nameProblem, cleanName, suggestName, oldestExpedition, defaultName, type Expedition } from '../core/Expeditions';
 import { buildChecklist } from './Checklist';
-import type { GoalStep, GoalView } from '../missions/Mission';
+import type { GoalStep, GoalView, Plan } from '../missions/Mission';
 
 type PanelId = 'new' | 'replay' | 'howto' | 'checklist' | 'settings' | 'credits' | 'goal';
 
@@ -36,6 +36,8 @@ export class Screens {
   onQuitUnsaved: () => void = () => {};
   /** The road home for the Objective page (null outside a run). */
   goalView: () => GoalView | null = () => null;
+  /** Picks a way out from the Objective page. */
+  onChoosePlan: (plan: Plan) => void = () => {};
   /** The expedition's current save ("Day 2, 09:10 · Morning"), if any. */
   lastSave: () => string | null = () => null;
   onSettingsChanged: (s: Settings, needsReload: boolean) => void = () => {};
@@ -332,7 +334,17 @@ export class Screens {
       h('h2', { class: 'section' }, 'Get through the storm'),
       list(v.steps),
       h('h2', { class: 'section' }, 'Then choose your way out'),
-      ...v.ways.map((w) => h('div', { class: 'goal-way' }, h('h3', {}, w.name), h('p', {}, w.text), list(w.steps), w.note ? h('p', { class: 'note' }, w.note) : '')),
+      ...v.ways.map((w) =>
+        h(
+          'div',
+          { class: `goal-way${w.chosen ? ' chosen' : ''}` },
+          h('h3', {}, w.name, w.chosen ? h('span', { class: 'tag' }, 'Your plan') : ''),
+          h('p', {}, w.text),
+          list(w.steps),
+          w.note ? h('p', { class: 'note' }, w.note) : '',
+          v.canChoose && !w.chosen ? h('button', { class: 'btn-line', onclick: () => { this.onChoosePlan(w.plan); this.renderGoal(); } }, 'Choose this way') : '',
+        ),
+      ),
       h('p', { class: 'note', style: 'margin-top:16px' }, v.after),
     );
   }
@@ -353,7 +365,7 @@ export class Screens {
         h('li', {}, h('b', {}, 'Sheltered.'), ' Restart the station generator, hear Dispatch on the radio, then survive at the cabin until the welfare flight on day 4: two more nights, each needing firewood, food and water.'),
         h('li', {}, h('b', {}, 'Self-Rescue.'), ' Repair the old snowmachine at the survey camp and ride out the Winter Trail, in daylight and out of the storm.'),
       ),
-      h('p', {}, 'There are no waypoint markers. Use trail signs, landmarks, the printed map (it does not show where you are) and your compass. Whiteout snow hides the trail; deep snow off it is slow and tiring.'),
+      h('p', {}, 'There are no markers in the world. Use trail signs, landmarks and your compass; once you find the map (M), it shows where you are, which way you face, and circles where your objective sends you. Whiteout snow hides the trail; deep snow off it is slow and tiring.'),
       h('h2', { class: 'section' }, 'Staying alive'),
       h('ul', { class: 'howto-list' },
         h('li', {}, h('b', {}, 'Body heat'), ' falls faster the lower the wind chill (shown next to the clock) and the less insulation you wear. Clothing, shelter, a lit stove, hand warmers and the blanket all help.'),

@@ -143,6 +143,9 @@ h2.section { font: 500 13px/1 var(--sans); letter-spacing: 0.24em; text-transfor
 .goal-way h3 { margin: 0 0 3px; font: 600 12px/1.2 var(--sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--paper); }
 .goal-way p { margin: 0 0 4px; font-size: 13px; color: #b9c5d0; }
 .goal-way .note { color: var(--orange); font-size: 12px; }
+.goal-way.chosen { border-left-color: var(--orange); }
+.goal-way .tag { margin-left: 10px; padding: 2px 6px; font: 600 10px/1 var(--sans); letter-spacing: 0.14em; color: #1b1f24; background: var(--orange); border-radius: 2px; vertical-align: 1px; }
+.goal-way .btn-line { margin-top: 6px; }
 .objective .steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .objective .steps li { display: grid; grid-template-columns: 18px 1fr; align-items: baseline; font: 13.5px/1.35 var(--sans); color: #e3e9ee; }
 .objective .steps li.sub { margin-left: 18px; font-size: 12.5px; }

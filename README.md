@@ -105,6 +105,10 @@ No accounts and no network calls at runtime, other than loading the game's own f
 
 **Objective.** The objective panel (top left) shows the current task, why it matters and what it needs. Pause → **Objective** shows the whole road home: the steps through the storm, ticked off as you go, and the three ways out with the next step on each.
 
+**Choosing your ending.** Once the station radio shows that Dispatch cannot hear you, the game asks you to choose your way out: fix Relay Tower 3 and call for rescue, dig in and wait for the day-4 welfare flight, or repair the old snowmachine and ride out (or decide later). The objectives then follow that plan. You can change it any time on the Objective page, until a helicopter is on its way or you have ridden off.
+
+**Map.** Once you have the station map (M), it shows an arrow for where you are and which way you face, and an orange ring around the place your current objective sends you (the cabin, the shed, the camp, the tower, the pickup zone).
+
 **Saving.** Progress is saved automatically, in this browser only, each time you wake after a night and when a chapter begins. **Save and Quit** in the pause menu saves where you stand and returns to the menu (not while the helicopter is in the air, while riding the snowmachine or with the camp stove burning; then it offers to quit to your last save instead). Quitting is not counted as an attempt. The main menu offers **Continue** for the expedition you played last; Replay Expedition lists every expedition with Continue, Start over, Rename and Delete. After a loss, the assessment offers to continue from the last save; every attempt still counts. **Suggest a name** fills in a made-up name. A save keeps the clock and weather, your pack, body state, decisions, the story and repairs, items taken or set down, trees felled, campfires and set snares; animals and carcasses and radio lines that were still playing start fresh when you continue.
 
 ## Documentation

@@ -220,6 +220,11 @@ if (route === 'risky') {
     await page.waitForFunction(() => window.__LT__.mission.completed.has('contact'), null, { timeout: 30000 });
     log('contact', await state(), 'flight', await page.evaluate(() => window.__LT__.mission.flightAt));
     await shot('10c-contact');
+    // The choice of way out comes up as a decision a few seconds later.
+    await page.getByRole('button', { name: route === 'sheltered' ? /Dig in and wait/ : 'Fix the relay and call for rescue' }).waitFor({ timeout: 20000 });
+    await shot('10c2-plan');
+    await click(route === 'sheltered' ? /Dig in and wait/ : 'Fix the relay and call for rescue');
+    log('plan', await page.evaluate(() => window.__LT__.mission.plan));
   }
   if (route === 'sheltered') {
     log('flare', await act('flare@'));

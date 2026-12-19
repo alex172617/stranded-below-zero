@@ -1,6 +1,6 @@
 /** Modal overlays: the printed map and generic choice dialogs (there is no backpack screen: everything is on the hotbar). */
 import { h, clear, dismiss } from './dom';
-import type { MapRenderer } from './MapRenderer';
+import { MapRenderer } from './MapRenderer';
 
 export interface DialogOption {
   label: string;
@@ -51,13 +51,69 @@ export class Modals {
   }
 
   /* ---------------------------------------------------------------- Pack */
-  showMap(map: MapRenderer, heading: number | null) {
-    const c = map.baseMap(1000);
+  showMap(map: MapRenderer, heading: number | null, you: { x: number; z: number; yaw: number }, target: { x: number; z: number; label: string } | null) {
+    const S = 1000;
+    const c = map.baseMap(S);
     const view = document.createElement('canvas');
-    view.width = view.height = 1000;
-    view.getContext('2d')!.drawImage(c, 0, 0);
+    view.width = view.height = S;
+    const g = view.getContext('2d')!;
+    g.drawImage(c, 0, 0);
+    // The objective: an orange ring with its name.
+    if (target) {
+      const [tx, ty] = MapRenderer.toPx(target.x, target.z, S);
+      g.save();
+      g.fillStyle = 'rgba(217, 115, 59, 0.18)';
+      g.beginPath();
+      g.arc(tx, ty, 34, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#d9733b';
+      g.lineWidth = 4;
+      g.setLineDash([10, 6]);
+      g.beginPath();
+      g.arc(tx, ty, 34, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      g.font = '700 19px "Helvetica Neue", Arial, sans-serif';
+      const label = `OBJECTIVE · ${target.label}`;
+      const w = g.measureText(label).width;
+      const lx = Math.min(S - w - 16, Math.max(12, tx - w / 2));
+      const ly = ty - 46 < 30 ? ty + 62 : ty - 46;
+      g.fillStyle = 'rgba(230, 223, 202, 0.92)';
+      g.fillRect(lx - 6, ly - 19, w + 12, 26);
+      g.fillStyle = '#a84f1f';
+      g.fillText(label, lx, ly);
+      g.restore();
+    }
+    // You: an arrow pointing the way you face.
+    {
+      const [px, py] = MapRenderer.toPx(you.x, you.z, S);
+      const dx = -Math.sin(you.yaw);
+      const dy = -Math.cos(you.yaw);
+      g.save();
+      g.translate(px, py);
+      g.rotate(Math.atan2(dx, -dy));
+      g.fillStyle = 'rgba(178, 34, 34, 0.18)';
+      g.beginPath();
+      g.arc(0, 0, 24, 0, Math.PI * 2);
+      g.fill();
+      g.beginPath();
+      g.moveTo(0, -20);
+      g.lineTo(13, 14);
+      g.lineTo(0, 7);
+      g.lineTo(-13, 14);
+      g.closePath();
+      g.fillStyle = '#b22222';
+      g.strokeStyle = '#fff8ea';
+      g.lineWidth = 3;
+      g.stroke();
+      g.fill();
+      g.restore();
+      g.font = '700 17px "Helvetica Neue", Arial, sans-serif';
+      g.fillStyle = '#7a1414';
+      g.fillText('YOU', px + 22, py + 6);
+    }
     const sheet = h('div', { class: 'map-sheet' }, view);
-    const info = h('div', { style: 'display:flex;justify-content:space-between;margin-top:10px;font:11px var(--mono);color:var(--muted);letter-spacing:0.08em' }, h('span', {}, 'PRINTED MAP · DOES NOT SHOW YOUR POSITION'), h('span', {}, heading === null ? 'NO COMPASS' : `COMPASS ${String(Math.round(heading)).padStart(3, '0')}°`), h('span', {}, 'M / ESC TO CLOSE'));
+    const info = h('div', { style: 'display:flex;justify-content:space-between;margin-top:10px;font:11px var(--mono);color:var(--muted);letter-spacing:0.08em' }, h('span', {}, target ? 'ARROW = YOU · RING = OBJECTIVE' : 'ARROW = YOU'), h('span', {}, heading === null ? 'NO COMPASS' : `COMPASS ${String(Math.round(heading)).padStart(3, '0')}°`), h('span', {}, 'M / ESC TO CLOSE'));
     this.mount('map', h('div', {}, sheet, info));
   }
 

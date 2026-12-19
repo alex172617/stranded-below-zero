@@ -22,7 +22,7 @@ export const ITEMS: Record<string, ItemDef> = {
   flashlight: { id: 'flashlight', name: 'Flashlight', description: 'Waterproof LED flashlight. Drains its battery while on.', weight: 0.3, stackable: false, hotkey: 'F', useLabel: 'Toggle' },
   battery: { id: 'battery', name: 'Spare Batteries', description: 'Swap into the flashlight to restore full charge.', weight: 0.1, stackable: true, stack: 4, useLabel: 'Replace' },
   compass: { id: 'compass', name: 'Baseplate Compass', description: 'Shows your heading. Press G to raise it.', weight: 0.05, stackable: false, hotkey: 'G' },
-  map: { id: 'map', name: 'Topographic Map', description: 'Printed station map with trails and landmarks. It does not show where you are.', weight: 0.05, stackable: false, hotkey: 'M' },
+  map: { id: 'map', name: 'Topographic Map', description: 'Station map with trails and landmarks. Open it with M to see where you are and where your objective is.', weight: 0.05, stackable: false, hotkey: 'M' },
   water: { id: 'water', name: 'Water Bottle', description: 'One-liter insulated bottle. Refill at the river, or melt snow on a stove.', weight: 1.0, stackable: false, useLabel: 'Drink' },
   food: { id: 'food', name: 'Ration Bars', description: 'Calorie-dense bars. Restores energy.', weight: 0.15, stackable: true, stack: 6, useLabel: 'Eat' },
   firstaid: { id: 'firstaid', name: 'First-Aid Kit', description: 'Dressings and supplies. Treats injuries.', weight: 0.6, stackable: false, useLabel: 'Treat injuries' },

@@ -292,6 +292,7 @@ export class Game {
     S.onSaveQuit = () => this.saveAndQuit();
     S.onQuitUnsaved = () => this.quitToMenu();
     S.goalView = () => this.mission?.goalView() ?? null;
+    S.onChoosePlan = (p) => this.mission?.choosePlan(p);
     S.lastSave = () => {
       const cp = this.expedition ? loadCheckpoint(this.expedition.id) : null;
       return cp ? describeCheckpoint(cp) : null;
@@ -841,7 +842,8 @@ export class Game {
     const show = () => {
       this.pauseForModal();
       this.mission?.onNavigationCheck();
-      this.modals.showMap(this.mapRenderer, this.inventory.has('compass') ? this.player.heading() : null);
+      const p = this.player.position;
+      this.modals.showMap(this.mapRenderer, this.inventory.has('compass') ? this.player.heading() : null, { x: p.x, z: p.z, yaw: this.player.yaw }, this.mission?.objectiveTarget() ?? null);
     };
     // Unfold the paper map in both hands first, then open it.
     if (this.state === 'playing' && !this.hands.busy) {
