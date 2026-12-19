@@ -167,3 +167,10 @@ export function suggestName(rand: () => number = Math.random): string {
   }
   return `Expedition ${loadExpeditions().length + 1}`;
 }
+
+/** The name New Expedition starts with: "Expedition 1", or the next number not taken. */
+export function defaultName(): string {
+  let n = read().length + 1;
+  while (nameProblem(`Expedition ${n}`)) n++;
+  return `Expedition ${n}`;
+}

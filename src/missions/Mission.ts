@@ -347,9 +347,8 @@ export class Mission {
   private buildCabinFire() {
     const g = this.g;
     const stove = g.world.structures.stovePosition;
-    this.fireLight = new THREE.PointLight(0xff8a3c, 0, 9, 2);
+    this.fireLight = g.borrowPointLight(0xff8a3c, 9, 2);
     this.fireLight.position.copy(stove).add(new THREE.Vector3(0, 0.15, 0));
-    this.itemGroup.add(this.fireLight);
     // Woodpile against the wall, a few meters along from the door.
     const c = landmark('cabin');
     const door = this.anchorPos('cabin-door');
@@ -560,6 +559,8 @@ export class Mission {
   dispose() {
     this.messageTimers.forEach((t) => clearTimeout(t));
     this.itemGroup.removeFromParent();
+    this.g.returnPointLight(this.fireLight);
+    this.g.returnPointLight(this.hunt?.flash);
     this.bush?.dispose();
     this.wild?.dispose();
     this.station?.dispose();

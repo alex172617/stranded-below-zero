@@ -56,14 +56,13 @@ export class Hunting {
   private warmHours = 0;
   /** Condensation from the warm cabin has frozen in the action. */
   private iced = false;
-  private flash: THREE.PointLight;
+  readonly flash: THREE.PointLight;
   private puffs: { mesh: THREE.Mesh; t: number }[] = [];
   private carcasses: Carcass[] = [];
   private told = { carry: false, range: false, safe: false, iced: false };
 
   constructor(private g: Game, private m: Mission) {
-    this.flash = new THREE.PointLight(0xffc27a, 0, 14, 2);
-    g.scene.add(this.flash);
+    this.flash = g.borrowPointLight(0xffc27a, 14, 2);
   }
 
   /** Looking through the scope: the hands and rifle are hidden behind the scope view. */

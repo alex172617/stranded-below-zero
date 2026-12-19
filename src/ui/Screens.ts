@@ -3,7 +3,7 @@ import { h, clear, dismiss } from './dom';
 import { topoBackground } from './MapRenderer';
 import { applyPreset, type Preset, type Settings } from '../core/Settings';
 import { DISCLAIMER } from '../education/principles';
-import { NAME_MAX, SOFT_LIMIT, HARD_LIMIT, nameProblem, cleanName, suggestName, oldestExpedition, type Expedition } from '../core/Expeditions';
+import { NAME_MAX, SOFT_LIMIT, HARD_LIMIT, nameProblem, cleanName, suggestName, oldestExpedition, defaultName, type Expedition } from '../core/Expeditions';
 import { buildChecklist } from './Checklist';
 
 type PanelId = 'new' | 'replay' | 'howto' | 'checklist' | 'settings' | 'credits';
@@ -26,6 +26,8 @@ export class Screens {
   /** Start a new expedition with this (already validated) name. */
   onNewExpedition: (name: string) => void = () => {};
   onReplay: (id: string) => void = () => {};
+  /** Something is about to start (audio can be created during this click). */
+  onWarmUp: () => void = () => {};
   onResume: () => void = () => {};
   onRestart: () => void = () => {};
   onQuit: () => void = () => {};
@@ -164,6 +166,8 @@ export class Screens {
   }
 
   showNewExpedition() {
+    // Opening this panel is a click: warm up audio now so Begin starts the flight at once.
+    this.onWarmUp();
     this.toggle('new', () => this.renderNewExpedition());
   }
 
@@ -206,7 +210,14 @@ export class Screens {
       h('div', { style: 'display:flex;gap:10px;margin-top:22px' }, begin),
     );
     input.id = 'exp-name';
-    setTimeout(() => input.focus(), 60);
+    // Ready to go: "Expedition 1" (or the next free number), selected so typing replaces it.
+    input.value = defaultName();
+    check(false);
+    input.addEventListener('focus', () => input.select());
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 60);
   }
 
   showReplay() {

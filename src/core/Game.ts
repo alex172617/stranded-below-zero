@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { EventBus } from './EventBus';
 import { Assets } from './Assets';
 import { loadSettings, saveSettings, PRESETS, type Settings } from './Settings';
-import { Random } from './Random';
+import { Random, makeSeed } from './Random';
 import { Renderer } from '../rendering/Renderer';
 import { shared, snowAll, MAX_SHELTERS } from '../rendering/Shared';
 import { Breath } from '../rendering/Breath';
@@ -137,6 +137,14 @@ export class Game {
     this.scene.add(this.env.sun, this.env.sun.target, this.env.hemi, this.env.snowfall.mesh);
     this.scene.fog = this.env.fog;
     this.heli = new Helicopter();
+    this.heli.addLightsTo(this.scene);
+    // Two point lights reserved for the session (the stove glow and the rifle's muzzle flash),
+    // so a new mission does not change the scene's light count (see borrowPointLight).
+    for (let i = 0; i < 2; i++) {
+      const l = new THREE.PointLight(0xffffff, 0, 10, 2);
+      this.scene.add(l);
+      this.lightPool.push(l);
+    }
     this.scene.add(this.heli.root);
     this.scene.add(this.wash.points);
     this.flashlight = new THREE.SpotLight(0xfff4e0, 0, 45, 0.42, 0.55, 1.4);
@@ -156,11 +164,16 @@ export class Game {
     this.rewireBus();
 
     this.assets.onProgress = (f, label) => this.screens.setLoading(0.1 + f * 0.25, `Loading ${label.split('/').pop()}`);
-    const last = this.lastSeed();
-    this.seed = last ?? MENU_SEED;
+    // The menu backdrop is the next expedition's own world, built now, so Begin cuts
+    // straight to the helicopter instead of generating a world first.
+    this.seed = this.freshSeed();
     const heliModel = this.heli.load(this.assets); // falls back to the primitive helicopter on failure
     await this.buildWorld(this.seed);
     await heliModel;
+    // Upload the textures the flight and the mission will need now, behind the loading
+    // screen, so the cut to the helicopter does not stall on the first frames.
+    this.screens.setLoading(0.97, 'Packing the helicopter');
+    await this.warmTextures();
     this.screens.hideLoading();
     this.enterMenu();
     this.renderer.renderer.setAnimationLoop(() => this.frame());
@@ -206,9 +219,43 @@ export class Game {
     this.worldReady = true;
   }
 
+  /** Models the mission and wildlife add after the world is built (loaded here once; the loader caches them). */
+  private static readonly MISSION_MODELS = ['station_generator', 'vintage_flashlight', 'vintage_radio_transceiver', 'wooden_crate_02', 'tree_stump_01', 'moose', 'caribou', 'grizzly', 'hare'];
+
+  /** Sends every texture in the scene (hidden objects too) and in the mission's models to the GPU now. */
+  private async warmTextures() {
+    const r = this.renderer.renderer;
+    const seen = new Set<THREE.Texture>();
+    const upload = (root: THREE.Object3D) =>
+      root.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (!m) return;
+        for (const mat of Array.isArray(m) ? m : [m]) {
+          for (const v of Object.values(mat)) {
+            if (v instanceof THREE.Texture && !seen.has(v)) {
+              seen.add(v);
+              try {
+                r.initTexture(v);
+              } catch {
+                /* best effort */
+              }
+            }
+          }
+        }
+      });
+    upload(this.scene);
+    upload(this.heli.root);
+    const models = await Promise.all(Game.MISSION_MODELS.map((n) => this.assets.gltf(n)));
+    for (const g of models) if (g) upload(g.scene);
+  }
+
   private compileWarmup() {
     try {
+      // Include the helicopter (hidden behind the menu) so its materials are ready when the flight starts.
+      const heliShown = this.heli.root.visible;
+      this.heli.root.visible = true;
       this.renderer.renderer.compile(this.scene, this.camera);
+      this.heli.root.visible = heliShown;
     } catch {
       /* compile is best-effort */
     }
@@ -219,7 +266,9 @@ export class Game {
     migrateSeeds(loadReports(), this.lastSeed());
     S.expeditions = () => loadExpeditions();
     S.onNewExpedition = (name) => {
-      const e = createExpedition(name, this.testMode && this.testSeed !== null ? this.testSeed : undefined);
+      // Use the world already built behind the menu when it has not been played yet.
+      const ready = !this.worldUsed && !loadExpeditions().some((x) => x.seed === this.world.seed) ? this.world.seed : undefined;
+      const e = createExpedition(name, this.testMode && this.testSeed !== null ? this.testSeed : ready);
       this.startExpedition(e.seed, e);
     };
     S.onReplay = (id) => {
@@ -237,6 +286,7 @@ export class Game {
     };
     S.onRename = (id, name) => nameProblem(name, id) ?? (renameExpedition(id, name) ? null : 'That name could not be saved.');
     S.onDelete = (id) => deleteExpedition(id);
+    S.onWarmUp = () => void this.audio.start().catch(() => {});
     S.onResume = () => this.resume();
     S.onRestart = () => this.startExpedition(this.seed, this.expedition ?? undefined);
     S.onQuit = () => this.endMission('abandoned', 'You abandoned the expedition from the pause menu.');
@@ -338,6 +388,35 @@ export class Game {
     });
   }
 
+  /** True once an expedition has been played in the current world (trees felled, items moved). */
+  private worldUsed = false;
+
+  /** A seed no saved expedition uses yet. */
+  private freshSeed(): number {
+    const used = new Set(loadExpeditions().map((e) => e.seed));
+    let seed = makeSeed();
+    while (used.has(seed)) seed = makeSeed();
+    return seed;
+  }
+
+  /** Back to the menu after a run: build an unplayed world for the next expedition behind the loading screen. */
+  private async freshMenu(then?: () => void) {
+    if (this.worldUsed) {
+      this.reportEl?.remove();
+      this.reportEl = null;
+      this.screens.loading.classList.remove('hidden');
+      this.screens.loading.style.opacity = '1';
+      this.screens.setLoading(0.35, 'Preparing the next expedition');
+      this.seed = this.freshSeed();
+      await this.buildWorld(this.seed);
+      await this.warmTextures();
+      this.worldUsed = false;
+      this.screens.hideLoading();
+    }
+    this.enterMenu();
+    then?.();
+  }
+
   private lastSeed(): number | null {
     const v = localStorage.getItem('bz.lastSeed');
     return v === null ? null : Number(v) >>> 0;
@@ -381,7 +460,7 @@ export class Game {
     // Starting over discards the saved progress of the last attempt.
     if (this.expedition && !cp) clearCheckpoint(this.expedition.id);
     this.pendingCheckpoint = null;
-    await this.audio.start();
+    const audioReady = this.audio.start();
     Object.assign(this.audio.volumes, { master: this.settings.volumeMaster, ambience: this.settings.volumeAmbience, effects: this.settings.volumeEffects, music: this.settings.volumeMusic });
     this.audio.applyVolumes();
     this.screens.showMenu(false);
@@ -389,15 +468,19 @@ export class Game {
     this.reportEl?.remove();
     this.reportEl = null;
     this.input.unlock();
-    if (seed !== this.world.seed) {
+    if (seed === this.world.seed && !this.worldUsed) {
+      // The unplayed world behind the menu: nothing to rebuild, start at once.
+      this.mission?.dispose();
+      this.mission = null;
+      this.interactions.clear();
+      this.player.distance = 0;
+    } else {
       this.screens.loading.classList.remove('hidden');
       this.screens.loading.style.opacity = '1';
       await this.buildWorld(seed);
       this.screens.hideLoading();
-    } else {
-      // Same world: rebuild only mutable structure state.
-      await this.buildWorld(seed);
     }
+    this.worldUsed = true;
     this.seed = seed;
     localStorage.setItem('bz.lastSeed', String(seed));
     // Reset systems
@@ -416,10 +499,16 @@ export class Game {
     this.flare?.mesh.removeFromParent();
     this.flare = null;
     this.mission = new Mission(this);
-    await this.mission.setup();
+    // The mission loads its item models during the intro flight (it is not needed until
+    // you land), so Begin cuts straight to the helicopter.
+    const mission = this.mission;
+    this.missionReady = cp ? mission.setup() : new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))).then(() => mission.setup());
     this.gameStartClock = this.env.clock();
     this.gameStartTime = this.env.time;
+    // Audio resumes in the background; the flight's sound fades in as it does.
+    void audioReady.catch(() => {});
     if (cp) {
+      await this.missionReady;
       this.applyCheckpoint(cp);
       return;
     }
@@ -427,6 +516,35 @@ export class Game {
     this.player.spawn(lz.x + 7, lz.z - 6, -0.8);
     this.startIntro();
   }
+
+  /**
+   * Point lights kept in the scene all session. Adding or removing a light changes the
+   * scene's light count, and three.js then recompiles every material (a stall of about
+   * half a second), so systems borrow one of these and give it back on dispose.
+   */
+  private lightPool: THREE.PointLight[] = [];
+
+  borrowPointLight(color: number, distance: number, decay = 2): THREE.PointLight {
+    let l = this.lightPool.pop();
+    if (!l) {
+      l = new THREE.PointLight();
+      this.scene.add(l);
+    }
+    l.color.set(color);
+    l.distance = distance;
+    l.decay = decay;
+    l.intensity = 0;
+    return l;
+  }
+
+  returnPointLight(l: THREE.PointLight | null | undefined) {
+    if (!l) return;
+    l.intensity = 0;
+    if (!this.lightPool.includes(l)) this.lightPool.push(l);
+  }
+
+  /** Resolves once the current mission's setup has finished (it overlaps the intro flight). */
+  private missionReady: Promise<void> = Promise.resolve();
 
   /* ----------------------------------------------------------- Checkpoints */
   private pendingCheckpoint: { label: string; at: number } | null = null;
@@ -764,7 +882,8 @@ export class Game {
   private finishIntro() {
     this.screens.setFade(1, 0.4);
     this.state = 'ending'; // transitional: hold updates
-    window.setTimeout(() => {
+    window.setTimeout(async () => {
+      await this.missionReady;
       const lz = landmark('lz');
       const gy = this.world.hf.height(lz.x, lz.z);
       this.heli.root.position.set(lz.x - 2, gy + 0.1, lz.z + 2);
@@ -928,14 +1047,8 @@ export class Game {
     this.reportEl = buildReport(report, this.mapRenderer, {
       continueFrom: exp && cp ? { label: describeCheckpoint(cp), go: () => this.startExpedition(cp.seed, exp, cp) } : undefined,
       replay: () => this.startExpedition(this.seed, this.expedition ?? undefined),
-      newExpedition: () => {
-        this.enterMenu();
-        this.screens.showNewExpedition();
-      },
-      menu: () => {
-        this.enterMenu();
-        this.screens.setFade(0, 1);
-      },
+      newExpedition: () => void this.freshMenu(() => this.screens.showNewExpedition()),
+      menu: () => void this.freshMenu(() => this.screens.setFade(0, 1)),
     });
     saveReport(report);
     if (this.expedition) recordAttempt(this.expedition.id, report.outcome, report.overall);

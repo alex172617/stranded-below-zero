@@ -21,7 +21,16 @@ export class Helicopter {
   private disc!: THREE.Mesh;
   /** Primitive airframe, replaced by the model in `load()`. */
   private primitive = new THREE.Group();
+  /**
+   * The searchlight lives in the scene, not in the helicopter: the helicopter is hidden at
+   * times, and a light that comes and goes changes the scene's light count, which makes
+   * three.js recompile every material (a half-second stall when the intro starts). It
+   * follows `lampAnchor` and `lampAim`, and is dark while the helicopter is hidden.
+   * Add it with `addLightsTo(scene)`.
+   */
   readonly searchlight: THREE.SpotLight;
+  private lampAnchor = new THREE.Object3D();
+  private lampAim = new THREE.Object3D();
   readonly interior = new THREE.Group();
   /** True once the Blender-built model replaced the primitive one. */
   modelLoaded = false;
@@ -116,9 +125,9 @@ export class Helicopter {
 
     // Searchlight under the nose
     this.searchlight = new THREE.SpotLight(0xfff1d6, 0, 120, 0.32, 0.5, 1.6);
-    this.searchlight.position.set(0, 0.55, -2.0);
-    this.searchlight.target.position.set(0, -20, -14);
-    this.body.add(this.searchlight, this.searchlight.target);
+    this.lampAnchor.position.set(0, 0.55, -2.0);
+    this.lampAim.position.set(0, -20, -14);
+    this.body.add(this.lampAnchor, this.lampAim);
 
     // Interior frame visible in first person: door frame, seats, ceiling, console
     const ceil = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, 3.0), interiorMat);
@@ -185,9 +194,9 @@ export class Helicopter {
     const at = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
     this.seat.copy(at(eye));
     const lampPos = at(lamp);
-    const aim = this.searchlight.target.position.clone().sub(this.searchlight.position); // keep the scripted beam angle
-    this.searchlight.position.copy(lampPos);
-    this.searchlight.target.position.copy(lampPos).add(aim);
+    const aim = this.lampAim.position.clone().sub(this.lampAnchor.position); // keep the scripted beam angle
+    this.lampAnchor.position.copy(lampPos);
+    this.lampAim.position.copy(lampPos).add(aim);
 
     // swap the airframe; the interior moves into the existing `interior` group the game toggles
     this.body.remove(this.primitive);
@@ -231,7 +240,19 @@ export class Helicopter {
     });
   }
 
+  /** Puts the searchlight in the scene for good (see `searchlight`). */
+  addLightsTo(scene: THREE.Object3D) {
+    scene.add(this.searchlight, this.searchlight.target);
+  }
+
   update(dt: number, camera?: THREE.Vector3) {
+    // The searchlight follows the nose; dark while the helicopter is hidden.
+    if (this.root.visible) {
+      this.root.updateMatrixWorld(true);
+      this.lampAnchor.getWorldPosition(this.searchlight.position);
+      this.lampAim.getWorldPosition(this.searchlight.target.position);
+      this.searchlight.target.updateMatrixWorld();
+    } else this.searchlight.intensity = 0;
     this.mainRotor.rotation.y += this.rotorSpeed * dt * 28;
     this.tailRotor.rotation.x += this.rotorSpeed * dt * 70;
     (this.disc.material as THREE.MeshBasicMaterial).opacity = 0.16 * Math.min(1, this.rotorSpeed);
