@@ -96,8 +96,14 @@ export const OBJECTIVE_PATHS: Record<string, string[]> = {
   'self-rescue': [...BASE, 'sled', 'ride'],
 };
 
-/** Earliest the welfare flight reaches the landing clearing (day two, 13:30). */
-const WELFARE_FLIGHT = 24 * 60 + 13 * 60 + 30;
+/**
+ * Earliest the welfare flight reaches the landing clearing: day five, 11:00. The front
+ * stalls over the pass, so staying put means three more nights (after the first) on your
+ * own: firewood, food and water for each of them.
+ */
+const WELFARE_FLIGHT = 4 * 24 * 60 + 11 * 60;
+/** Within this many minutes of the welfare flight, the cabin offers to wait for it. */
+const WELFARE_WAIT = 6 * 60;
 
 type HeliPhase = 'none' | 'grounded' | 'inbound' | 'circling' | 'landing' | 'landed' | 'departing';
 
@@ -800,7 +806,10 @@ export class Mission {
           { ...step('Water for the climb', inv.water.liters >= 0.5), sub: true },
           { ...step('Cross the river', this.completed.has('river'), '(damaged footbridge, or the ford downstream)'), sub: true },
         ];
-        if (waiting) steps.push({ label: `Or wait for the welfare flight at about ${hhmm(this.flightAt!)}`, kind: 'option', detail: '(at the landing clearing)' });
+        if (waiting) {
+          const nights = this.nightsUntilFlight();
+          steps.push({ label: `Or wait it out: the welfare flight, day ${Math.floor(this.flightAt! / 1440) + 1} about ${hhmm(this.flightAt!)}`, kind: 'option', detail: nights > 0 ? `(${nights} more night${nights === 1 ? '' : 's'}: firewood, food and water for each)` : '(today, at the landing clearing)' });
+        }
         if (st.sled.inspected) {
           steps.push(
             { label: 'Or ride the old snowmachine out the Winter Trail', kind: 'option', detail: '(Abandoned Research Camp)' },
@@ -883,10 +892,10 @@ export class Mission {
         ['Survive until the helicopter can fly', this.heli !== 'none' && this.heli !== 'grounded'],
         ['Signal it at Ridge Meadow and climb aboard', c.has('board')],
       ]),
-      way('Stay put', 'Dispatch says to stay at the station if you are safe: a welfare flight will check the landing clearing.', [
-        ['Stay warm, fed and sheltered until the flight time Dispatch gives', c.has('lzReturn')],
+      way('Wait it out', 'Nothing can fly to you for days. If you can keep yourself alive at the cabin until then, a welfare flight checks the landing clearing on day 5.', [
+        [this.flightAt !== null ? `Get through every night until the flight (${this.nightsUntilFlight()} still to go)` : 'Get through every night until day 5', this.flightAt !== null && this.nightsUntilFlight() === 0],
         ['Be at the landing clearing and signal it', c.has('board') && this.heliZone === 'lz'],
-      ]),
+      ], 'Long and hard: the station has about two days of food and firewood. Fell dead trees, set snares and hunt to last.'),
       way('Self-rescue', 'Leave on your own. Nobody will know where you are.', [
         ['Repair the old snowmachine at the Research Camp (spark plug, fuel)', c.has('sled')],
         ['Ride out along the Winter Trail, in daylight and out of the storm', c.has('ride')],
@@ -1095,14 +1104,14 @@ export class Mission {
     g.audio.setStatic(0.7);
     this.say('You', 'Dispatch, Dispatch, this is Caribou Fork station. Do you copy?', 4000, 'thought', 0);
     this.say('Dispatch', '...all stations, Dispatch. Relay Three is still down. We cannot hear field stations east of the river...', 6000, 'radio', 4.5);
-    this.say('Dispatch', `...Caribou Fork, if you can hear this: we cannot hear you. If you are safe at the station, stay there. A welfare flight will check your landing clearing at about ${hhmm(flight)}.`, 7500, 'radio', 11);
+    this.say('Dispatch', `...Caribou Fork, if you can hear this: we cannot hear you. The front has stalled over the pass and nothing can fly to you for days. If you are safe at the station, stay there: the first welfare flight will check your landing clearing on day ${Math.floor(flight / 1440) + 1}, about ${hhmm(flight)}.`, 8500, 'radio', 11);
     this.messageTimers.push(window.setTimeout(() => {
       g.audio.setStatic(0);
       this.complete('contact');
       if (this.chapter < 3) this.setChapter(3);
       else this.refreshObjective();
     }, 19000));
-    this.say('You', 'They cannot hear me without Relay Three. I can sit tight and wait for that flight, or fix the relay and call them myself.', 6500, 'thought', 19.5);
+    this.say('You', 'Days. The food and firewood here will not last that long. Without Relay Three they cannot hear me: fix it and call them myself, or dig in and wait.', 7000, 'thought', 20.5);
   }
 
   /** The generator is running again. */
@@ -1222,10 +1231,14 @@ export class Mission {
       ];
       // Waiting for tomorrow's flight: the night can only be slept once it is dark.
       const toDusk = Math.round(env.minutesUntilDark()) - 25;
-      if (this.heldOver && toDusk > 30) options.splice(1, 0, { label: `Rest until dusk (about ${Math.round(toDusk / 60)} h; the stove keeps burning)`, primary: false, action: () => this.shortRest(toDusk) });
+      if ((this.heldOver || this.awaitingWelfare()) && toDusk > 30) options.splice(1, 0, { label: `Rest until dusk (about ${Math.round(toDusk / 60)} h; the stove keeps burning)`, primary: false, action: () => this.shortRest(toDusk) });
       const facts: [string, string][] = [['Time', env.clock()], ['Until dark', `${Math.max(0, Math.round(env.minutesUntilDark()))} min`]];
       const text = ['Resting restores your strength, but daylight is short. In December the sun is up for only about five and a half hours here.'];
-      if (where === 'cabin' && this.flightAt !== null && this.heli === 'none' && !this.tower.transmitted && env.time < this.flightAt) {
+      if (where === 'cabin' && this.awaitingWelfare() && env.time < this.flightAt! - WELFARE_WAIT) {
+        const nights = this.nightsUntilFlight();
+        text.push(`Dispatch's welfare flight is due on day ${Math.floor(this.flightAt! / 1440) + 1}, about ${hhmm(this.flightAt!)}: ${nights} more night${nights === 1 ? '' : 's'} to get through. Every one of them needs firewood, food and water.`);
+        facts.push(['Welfare flight', `day ${Math.floor(this.flightAt! / 1440) + 1}, about ${hhmm(this.flightAt!)}`]);
+      } else if (where === 'cabin' && this.flightAt !== null && this.heli === 'none' && !this.tower.transmitted && env.time < this.flightAt) {
         const fuelHours = this.stoveLit ? this.stoveFuel + this.woodbox * LOAD_HOURS + inv.count('firewood') * LOAD_HOURS : 0;
         const waitH = (this.flightAt - env.time) / 60;
         text.push(fuelHours >= waitH ? `Dispatch's flight is due at about ${hhmm(this.flightAt)}. You have firewood enough to keep the cabin warm until then.` : `Dispatch's flight is due at about ${hhmm(this.flightAt)}, about ${Math.round(waitH)} hours away. ${this.stoveLit ? 'The stove will burn out before then' : 'The stove is cold'}: lay in more firewood first, or the cabin will be freezing by the time the helicopter comes.`);
@@ -1275,7 +1288,21 @@ export class Mission {
     }, 700);
   }
 
-  /** Sheltered route: stay in the cabin until the welfare flight is due. */
+  /** Waiting for Dispatch's welfare flight (no distress call has changed the plan). */
+  private awaitingWelfare(): boolean {
+    return this.flightAt !== null && this.heli === 'none' && !this.tower.transmitted;
+  }
+
+  /** Nights still to sleep before the welfare flight (0 on the morning it comes). */
+  nightsUntilFlight(): number {
+    if (this.flightAt === null) return 0;
+    // Each night ends at the next wake-up; the flight comes the morning after the last one.
+    let n = 0;
+    for (let wake = this.nextWake; wake <= this.flightAt; wake += 24 * 60) n++;
+    return n;
+  }
+
+  /** Sheltered route: the last few hours in the cabin until the welfare flight is due (offered only on its morning). */
   private waitForFlight() {
     this.flushStory();
     const g = this.g;
@@ -1399,7 +1426,10 @@ export class Mission {
       g.screens.setFade(0, 2.0);
       g.resumeFromModal();
       if (heldNight) this.say('You', warmthEnd > 60 ? 'Morning. Clear and still. They can fly today.' : 'I made it through. Barely. The sky is clear: they can fly.', 4500, 'thought', 1.5);
-      else this.say('You', warmthEnd > 60 ? 'The wind has dropped. The storm has passed.' : 'I barely slept. So cold. The storm has passed, at least.', 4500, 'thought', 1.5);
+      else if (this.awaitingWelfare()) {
+        const left = this.nightsUntilFlight();
+        this.say('You', left > 0 ? `Day ${Math.floor(env.time / 1440) + 1}. ${left} more night${left === 1 ? '' : 's'} before the flight. ${warmthEnd > 60 ? 'Wood and food first.' : 'I cannot take many more nights like that.'}` : 'Day five. They are coming today. Get to the landing clearing.', 5000, 'thought', 1.5);
+      } else this.say('You', warmthEnd > 60 ? 'The wind has dropped. The storm has passed.' : 'I barely slept. So cold. The storm has passed, at least.', 4500, 'thought', 1.5);
     }, 1300);
   }
 

@@ -14,7 +14,7 @@ It is December in the Alaska backcountry. A helicopter drops you at Caribou Fork
 
 There are four endings:
 - **Rescued:** repair the relay, call for help, and get picked up at Ridge Meadow.
-- **Sheltered:** restart the station generator, hear Dispatch, and stay put until a flight comes to the clearing where you were dropped off.
+- **Sheltered:** restart the station generator, hear Dispatch, then wait it out: the front stalls over the pass and the first welfare flight only reaches the clearing where you were dropped off on day 5. That is three more nights at the cabin, each needing firewood, food and water, which means felling, snaring and hunting.
 - **Self-Rescue:** repair the station's old snowmachine at the abandoned camp and ride out the Winter Trail (only in daylight, out of the storm; the assessment rates leaving without telling anyone as risky).
 - **Lost:** the cold, the river, or carbon monoxide gets you first.
 

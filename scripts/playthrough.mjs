@@ -9,8 +9,9 @@
 //           changes into dry layers, flashlight signal
 //  risky    skips the crate, lights the camp stove inside the cabin and
 //           sleeps with it burning (ends Lost)
-//  sheltered careful start; restarts the generator, hears Dispatch, waits for
-//           the welfare flight and boards at the landing clearing
+//  sheltered careful start; restarts the generator, hears Dispatch, lives
+//           through three more nights at the cabin, waits for the day-5 welfare
+//           flight and boards at the landing clearing
 //  selfrescue careful start; repairs the snowmachine and rides out the trail
 // Requires the dev server (npm run dev) on http://127.0.0.1:5173/, or URL=...
 import { chromium } from '@playwright/test';
@@ -222,9 +223,42 @@ if (route === 'risky') {
   }
   if (route === 'sheltered') {
     log('flare', await act('flare@'));
+    // The welfare flight is days away: live through each night at the cabin. Firewood
+    // comes from the woodpile while it lasts. Past that, and for food, the test hands
+    // over what a player would fell, snare or hunt (felling and hunting are tested
+    // separately), then rests until dusk and sleeps.
+    const takeWood = async () => {
+      const fromPile = await act('woodpile', { dist: 1.6 }).then(() => true, () => false);
+      if (!fromPile) await page.evaluate(() => window.__LT__.mission.give('firewood', 1, 'test'));
+    };
+    for (let day = 0; day < 5; day++) {
+      const left = await page.evaluate(() => window.__LT__.mission.nightsUntilFlight());
+      if (left === 0) break;
+      for (let i = 0; i < 2; i++) await takeWood();
+      log('stoke', await act('cabin-stove').catch((e) => e.message));
+      for (let i = 0; i < 2; i++) await takeWood();
+      await page.evaluate(() => window.__LT__.mission.give('cooked-meat', 1, 'test'));
+      log('eat', await use('cooked-meat'));
+      log('drink', await use('water'));
+      log('melt', await act('stove-pot').catch((e) => e.message));
+      await wait(1200);
+      log('bed', await act('cabin-bed'));
+      await wait(300);
+      if (day === 0) await shot('10d-rest-dialog');
+      const dusk = page.getByRole('button', { name: /Rest until dusk/ });
+      if (await dusk.count()) {
+        await dusk.click();
+        await wait(2000);
+        log('bed', await act('cabin-bed'));
+        await wait(300);
+      }
+      await click('Sleep until first light');
+      await wait(3000);
+      log(`morning ${day + 2}`, await state(), 'nights left', await page.evaluate(() => window.__LT__.mission.nightsUntilFlight()));
+    }
     log('bed', await act('cabin-bed'));
     await wait(300);
-    await shot('10d-wait-dialog');
+    await shot('10e-wait-dialog');
     await click(/Stay put and wait/);
     await wait(2500);
     await page.waitForFunction(() => window.__LT__.mission.heliPhase === 'inbound', null, { timeout: 30000 });
