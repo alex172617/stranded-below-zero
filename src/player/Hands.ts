@@ -157,20 +157,21 @@ interface ItemGrip {
  * you: the neutral wrist at the end of a forearm reaching forward and left (FOREARM).
  */
 const PALM_IN: [number, number, number] = [0.8, 0.1, -0.55];
+// Items turn in the hand (spin, about the grip axis) so their face or label is toward you.
 const ITEM_GRIPS: Record<string, ItemGrip> = {
   flashlight: { cat: 'power', axis: [1, 0, 0], up: [0, 1, 0], at: [0.045, 0.02, 0], r: 0.016, len: 0.05, p: [0.2, -0.1, -0.42], fwd: [-0.38, 0.22, -0.9], back: [0.75, 0.6, -0.2] },
   axe: { cat: 'power', axis: [-1, 0, 0], up: [0, 0, 1], at: [-0.12, 0.0135, 0], r: 0.012, len: 0.06, p: [0.2, -0.12, -0.43], fwd: [-0.25, 0.85, -0.45], back: [0.8, 0.15, -0.55] },
   flare: { cat: 'power', axis: [-1, 0, 0], up: [0, 1, 0], at: [-0.06, 0.018, 0], r: 0.018, len: 0.05, p: [0.2, -0.1, -0.42], fwd: [-0.35, 0.55, -0.75], back: [0.85, 0.35, -0.1] },
   water: { cat: 'bottle', axis: [0, -1, 0], up: [1, 0, 0], at: [0, 0.1, 0], r: 0.038, len: 0.08, p: [0.2, -0.1, -0.43], fwd: [-0.1, 1, -0.1], back: PALM_IN },
   campstove: { cat: 'bottle', axis: [0, -1, 0], up: [1, 0, 0], at: [0, 0.05, 0], r: 0.055, len: 0.05, p: [0.21, -0.11, -0.45], fwd: [-0.1, 1, -0.1], back: PALM_IN },
-  tablets: { cat: 'bottle', axis: [0, -1, 0], up: [1, 0, 0], at: [0, 0.035, 0], r: 0.0225, len: 0.035, p: [0.19, -0.1, -0.4], fwd: [-0.1, 1, -0.1], back: PALM_IN },
-  food: { cat: 'bar', axis: [-1, 0, 0], up: [0, 1, 0], at: [0.0, 0.031, 0], half: [0.06, 0.032, 0.026], p: [0.2, -0.1, -0.42], fwd: [-0.15, 1, -0.2], back: PALM_IN },
+  tablets: { cat: 'bottle', spin: 2.6, axis: [0, -1, 0], up: [1, 0, 0], at: [0, 0.035, 0], r: 0.0225, len: 0.035, p: [0.19, -0.1, -0.4], fwd: [-0.1, 1, -0.1], back: PALM_IN },
+  food: { cat: 'bar', spin: -Math.PI / 2, axis: [-1, 0, 0], up: [0, 1, 0], at: [0.0, 0.031, 0], half: [0.06, 0.032, 0.026], p: [0.2, -0.1, -0.42], fwd: [-0.15, 1, -0.2], back: PALM_IN },
   firekit: { cat: 'bar', axis: [-1, 0, 0], up: [0, 1, 0], at: [0, 0.019, 0], half: [0.051, 0.019, 0.036], p: [0.2, -0.1, -0.42], fwd: [-0.15, 1, -0.2], back: PALM_IN },
   battery: { cat: 'bar', axis: [-1, 0, 0], up: [0, 1, 0], at: [0, 0.017, 0], half: [0.037, 0.017, 0.0375], p: [0.2, -0.1, -0.42], fwd: [-0.15, 1, -0.2], back: PALM_IN },
   handwarmer: { cat: 'bar', axis: [-1, 0, 0], up: [0, 1, 0], at: [0.0, 0.015, 0.01], half: [0.05, 0.016, 0.065], p: [0.2, -0.1, -0.42], fwd: [-0.15, 1, -0.2], back: PALM_IN },
   firstaid: { cat: 'flat', axis: [1, 0, 0], up: [0, -1, 0], at: [0, 0.045, 0], half: [0.11, 0.045, 0.075], p: [0.24, -0.11, -0.56], fwd: [0.95, 0.15, -0.1], back: [0.05, -1, 0.45] },
   compass: { cat: 'flat', axis: [1, 0, 0], up: [0, -1, 0], at: [0, 0.006, 0.01], half: [0.036, 0.007, 0.06], p: [0.15, -0.11, -0.4], fwd: [0.95, 0.15, -0.1], back: [0.05, -1, 0.35] },
-  sparkplug: { cat: 'pinch', axis: [0, 1, 0], up: [1, 0, 0], at: [0, 0.05, 0], half: [0.05, 0.015, 0.015], p: [0.19, -0.09, -0.4], fwd: [-0.15, 1, -0.2], back: PALM_IN },
+  sparkplug: { cat: 'bottle', spin: Math.PI, axis: [0, -1, 0], up: [1, 0, 0], at: [0, 0.05, 0], r: 0.016, len: 0.035, p: [0.19, -0.1, -0.4], fwd: [-0.1, 1, -0.1], back: PALM_IN },
   snare: { cat: 'pinch', axis: [1, 0, 0], up: [0, 1, 0], at: [-0.045, 0.004, 0], half: [0.012, 0.004, 0.012], p: [0.19, -0.09, -0.4], fwd: [-0.15, 1, -0.2], back: PALM_IN },
   fuse: { cat: 'pinch', axis: [1, 0, 0], up: [0, 1, 0], at: [0, 0.012, 0], half: [0.035, 0.012, 0.012], p: [0.19, -0.09, -0.4], fwd: [-0.15, 1, -0.2], back: PALM_IN },
   // The rifle: the right hand around the wrist of the stock, the muzzle leaving the thumb side.

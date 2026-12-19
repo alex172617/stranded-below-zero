@@ -16,6 +16,29 @@ function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 
   return m;
 }
 
+/** A tall label with the text running up it (for the side of a narrow box). */
+function sideLabel(text: string, bg: string, fg: string, band: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 80;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 80, 256);
+  g.fillStyle = band;
+  g.fillRect(0, 0, 80, 34);
+  g.fillRect(0, 222, 80, 34);
+  g.translate(40, 128);
+  g.rotate(-Math.PI / 2);
+  g.fillStyle = fg;
+  g.font = '700 30px Helvetica, Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function labelTexture(text: string, bg: string, fg: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -73,13 +96,14 @@ export async function makeItemModel(id: string, assets: Assets): Promise<THREE.O
       break;
     }
     case 'battery': {
-      for (let i = 0; i < 2; i++) {
-        const b = mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.06, 12), std(0x1d1f22, 0.35, 0.4), i * 0.04 - 0.02, 0.017, 0);
-        b.rotation.x = Math.PI / 2;
-        const cap = mesh(new THREE.CylinderGeometry(0.0172, 0.0172, 0.015, 12), std(0xd9733b, 0.4, 0.2), i * 0.04 - 0.02, 0.017, 0.022);
-        cap.rotation.x = Math.PI / 2;
-        g.add(b, cap);
-      }
+      // A shrink-wrapped two-pack of flashlight cells, label on the broad face.
+      const dark = std(0x1d1f22, 0.35, 0.4);
+      const face = new THREE.MeshStandardMaterial({ map: labelTexture('2 × D CELL', '#1d1f22', '#d9733b'), roughness: 0.4, metalness: 0.2 });
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.034, 0.075), [dark, dark, face, face, dark, dark]);
+      pack.position.y = 0.017;
+      pack.castShadow = true;
+      const band = mesh(new THREE.BoxGeometry(0.0745, 0.0345, 0.012), std(0xd9733b, 0.4, 0.2), 0, 0.017, 0.03);
+      g.add(pack, band);
       break;
     }
     case 'water': {
@@ -303,7 +327,12 @@ export async function makeItemModel(id: string, assets: Assets): Promise<THREE.O
       break;
     }
     case 'sparkplug': {
-      const box = mesh(new THREE.BoxGeometry(0.03, 0.1, 0.03), std(0xc9a33a, 0.8), 0, 0.05, 0);
+      // A new spark plug in its narrow card box, label up the sides.
+      const side = new THREE.MeshStandardMaterial({ map: sideLabel('SPARK PLUG', '#d9b13a', '#2a2418', '#9b2d20'), roughness: 0.8 });
+      const end = std(0x9b2d20, 0.8);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.03), [side, side, end, end, side, side]);
+      box.position.y = 0.05;
+      box.castShadow = true;
       g.add(box);
       break;
     }
