@@ -4,6 +4,10 @@
  *  - Trees: snap dead twigs for kindling by hand. With the hatchet, fell a
  *    standing dead spruce (a snag) for firewood, or cut green poles from a
  *    young live spruce to make a fire base on snow.
+ *    Felling is shown: you swing the hatchet at the trunk until the hinge
+ *    cracks, then the tree tips away from you (a rigid pole falling about its
+ *    stump: angular acceleration 3g·sinθ / 2L), throws up the snow where it
+ *    lands, and only then does time skip for limbing and bucking.
  *  - Campfire: tinder (the match tin), kindling and firewood, laid on a base
  *    of green poles. A fire built straight on the snow melts down into it and
  *    dies (FM 21-76, ch. 7). It warms and dries you within a few meters, less
@@ -50,6 +54,101 @@ interface Campfire {
   decisionId?: string;
 }
 
+interface Felling {
+  t: TreeInstance;
+  stage: 'chop' | 'lean' | 'fall' | 'down';
+  /** Seconds in the current stage. */
+  time: number;
+  /** Seconds spent chopping (drives the swing phase). */
+  chopT: number;
+  swings: number;
+  hits: number;
+  /** The stand-in tree: `pivot` sits at the cut and turns about `axis`; `obj` hangs from it. */
+  pivot: THREE.Group;
+  obj: THREE.Group;
+  dir: THREE.Vector3;
+  axis: THREE.Vector3;
+  theta: number;
+  omega: number;
+  /** Wobble after a hit (radians, decaying). */
+  shake: number;
+  swished: boolean;
+  bounces: number;
+  /** Where the player stands to chop. */
+  stand: THREE.Vector3;
+  then: () => void;
+}
+
+/** Seconds per hatchet swing; the blade lands at SWING_HIT of the way through. */
+const SWING = 0.9;
+const SWING_HIT = 0.6;
+/** Height of the felling cut above the snow (m). */
+const CUT_H = 0.35;
+
+/** A small pool of soft round particles (powder snow, wood chips). */
+class Particles {
+  readonly points: THREE.Points;
+  private pos: Float32Array;
+  private col: Float32Array;
+  private vel: Float32Array;
+  private life: Float32Array;
+  private maxLife: Float32Array;
+  private base: Float32Array;
+  private next = 0;
+  constructor(private n: number, size: number, tex: THREE.Texture, private gravity: number, private drag: number, private opacity = 1) {
+    const geo = new THREE.BufferGeometry();
+    this.pos = new Float32Array(n * 3).fill(-1e4);
+    this.col = new Float32Array(n * 4);
+    this.vel = new Float32Array(n * 3);
+    this.life = new Float32Array(n);
+    this.maxLife = new Float32Array(n).fill(1);
+    this.base = new Float32Array(n * 3);
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
+    const mat = new THREE.PointsMaterial({ size, map: tex, vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true });
+    this.points = new THREE.Points(geo, mat);
+    this.points.frustumCulled = false;
+  }
+  emit(p: THREE.Vector3, v: THREE.Vector3, life: number, color: THREE.Color) {
+    const i = this.next;
+    this.next = (this.next + 1) % this.n;
+    this.pos.set([p.x, p.y, p.z], i * 3);
+    this.vel.set([v.x, v.y, v.z], i * 3);
+    this.base.set([color.r, color.g, color.b], i * 3);
+    this.life[i] = this.maxLife[i] = life;
+  }
+  update(dt: number, light: number) {
+    const k = Math.exp(-this.drag * dt);
+    for (let i = 0; i < this.n; i++) {
+      if (this.life[i] <= 0) {
+        this.col[i * 4 + 3] = 0;
+        continue;
+      }
+      this.life[i] -= dt;
+      const j = i * 3;
+      this.vel[j] *= k;
+      this.vel[j + 2] *= k;
+      this.vel[j + 1] = this.vel[j + 1] * k - this.gravity * dt;
+      this.pos[j] += this.vel[j] * dt;
+      this.pos[j + 1] += this.vel[j + 1] * dt;
+      this.pos[j + 2] += this.vel[j + 2] * dt;
+      const f = Math.max(0, this.life[i] / this.maxLife[i]);
+      this.col[i * 4] = this.base[j] * light;
+      this.col[i * 4 + 1] = this.base[j + 1] * light;
+      this.col[i * 4 + 2] = this.base[j + 2] * light;
+      // Swells in, then thins out as it settles.
+      this.col[i * 4 + 3] = this.opacity * Math.min(1, (1 - f) * 8) * Math.min(1, f * 1.6);
+    }
+    this.points.geometry.attributes.position.needsUpdate = true;
+    this.points.geometry.attributes.color.needsUpdate = true;
+  }
+  dispose() {
+    this.points.removeFromParent();
+    this.points.geometry.dispose();
+    (this.points.material as THREE.Material).dispose();
+  }
+}
+
 interface HareRun {
   pts: THREE.Vector3[];
 }
@@ -86,6 +185,10 @@ export class Bushcraft {
   private fireCount = 0;
   private snareCount = 0;
   flags = { paceRecorded: false, baseRecorded: false, snareRecorded: false, firstFireTold: false, runSeen: false };
+  /** A tree being felled right now (the swings, the fall, the landing). */
+  felling: Felling | null = null;
+  private snowFx: Particles | null = null;
+  private chipFx: Particles | null = null;
 
   constructor(private g: Game, private m: Mission) {
     this.rng = new Random(g.world.seed * 7 + 404);
@@ -358,13 +461,14 @@ export class Bushcraft {
     const axe = g.inventory.has('axe');
     if (t.species === 'snag' && axe) return this.paceDialog(t);
     if (axe && t.species !== 'birch' && t.height < POLE_TREE_MAX_H) {
-      this.timed(10, () => {
-        this.m.give('greenpoles', 1, 'cut');
-        this.fell(t);
-        g.survival.energy = Math.max(0, g.survival.energy - 2);
-        g.hud.notify('Green poles added: enough for one fire base');
-        this.chopSounds(4);
-      });
+      this.startFelling(t, 3, () =>
+        this.timed(10, () => {
+          this.clearFelled();
+          this.m.give('greenpoles', 1, 'cut');
+          g.survival.energy = Math.max(0, g.survival.energy - 2);
+          g.hud.notify('Limbed it and cut green poles: enough for one fire base');
+        }),
+      );
       return;
     }
     this.twigged.add(t);
@@ -380,7 +484,8 @@ export class Bushcraft {
     g.pauseForModal();
     const go = (paced: boolean) => {
       g.resumeFromModal();
-      this.timed(paced ? 40 : 25, () => {
+      this.startFelling(t, paced ? 6 : 5, () => this.timed(paced ? 40 : 25, () => {
+        this.clearFelled();
         const s = g.survival;
         if (paced) {
           s.wetness = Math.min(100, s.wetness + 2);
@@ -395,15 +500,13 @@ export class Bushcraft {
         }
         this.m.give('firewood', 2, 'felled');
         this.m.give('kindling', 1, 'felled');
-        this.fell(t);
-        this.chopSounds(paced ? 8 : 10);
-        g.hud.notify(`Felled and bucked the snag: firewood ×2, kindling ×1${paced ? '' : ' · your base layers are damp with sweat'}`);
+        g.hud.notify(`Bucked the snag into rounds: firewood ×2, kindling ×1${paced ? '' : ' · your base layers are damp with sweat'}`);
         if (!this.flags.paceRecorded) {
           this.flags.paceRecorded = true;
           const rec = g.decisions.record('work-pace', paced ? 'paced' : 'sweated');
           if (!paced) g.decisions.link(rec.id, 'Sweat soaked the inner layers: wetness rose by 22 (simulated).', 'immediate');
         }
-      });
+      }));
     };
     g.modals.dialog('Felling a dead spruce', [
       'Chopping is hard work, and you will heat up fast. Sweat soaks into your layers, and damp layers stop insulating once you stop moving.',
@@ -414,13 +517,205 @@ export class Bushcraft {
     ]);
   }
 
-  private chopSounds(n: number) {
-    for (let i = 0; i < n; i++) window.setTimeout(() => this.g.audio.chop(), 300 + i * 260);
+  /* ---------------------------------------------------------------- Felling */
+  /** Swing phase 0..1 of the hatchet while chopping (for the hands), or null. */
+  get chopPhase(): number | null {
+    const f = this.felling;
+    return f && f.stage === 'chop' ? (f.chopT % SWING) / SWING : null;
+  }
+
+  /** Chop the tree down in front of the player, then call `then` once it has landed. */
+  private startFelling(t: TreeInstance, swings: number, then: () => void) {
+    const g = this.g;
+    const p = g.player.position;
+    const away = new THREE.Vector3(t.x - p.x, 0, t.z - p.z);
+    if (away.lengthSq() < 1e-4) away.set(0, 0, -1);
+    away.normalize();
+    // Stand a hatchet's reach from the trunk, on the side you came from.
+    const stand = new THREE.Vector3(t.x, 0, t.z).addScaledVector(away, -(Math.max(0.15, t.radius) + 0.75));
+    // It goes away from you, give or take: lean and the hinge decide the rest.
+    const dir = away.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rng.range(-0.3, 0.3));
+    const pivot = new THREE.Group();
+    pivot.position.set(t.x, t.y + CUT_H, t.z);
+    const obj = g.world.forest.treeObject(t);
+    obj.position.y = -CUT_H;
+    pivot.add(obj);
+    this.group.add(pivot);
+    g.world.fellTree(t); // the forest stops drawing it; the stand-in takes over in the same frame
+    this.ensureFx();
+    this.felling = {
+      t, stage: 'chop', time: 0, chopT: SWING * 0.15, swings, hits: 0, pivot, obj, dir,
+      axis: new THREE.Vector3(dir.z, 0, -dir.x), theta: 0, omega: 0, shake: 0, swished: false, bounces: 0, stand, then,
+    };
+  }
+
+  /** After the bucking: the trunk is gone (cut up and carried), the stump stays. */
+  private clearFelled() {
+    const f = this.felling;
+    if (!f) return;
+    this.g.world.forest.disposeTreeObject(f.pivot);
+    this.felling = null;
+  }
+
+  private ensureFx() {
+    if (this.snowFx) return;
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const cx = c.getContext('2d')!;
+    const grd = cx.createRadialGradient(16, 16, 1, 16, 16, 15);
+    grd.addColorStop(0, 'rgba(255,255,255,1)');
+    grd.addColorStop(0.5, 'rgba(255,255,255,0.55)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    cx.fillStyle = grd;
+    cx.fillRect(0, 0, 32, 32);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.snowFx = new Particles(420, 0.75, tex, 1.2, 1.6, 0.32);
+    this.chipFx = new Particles(120, 0.07, tex, 9.8, 0.4);
+    this.group.add(this.snowFx.points, this.chipFx.points);
+  }
+
+  private updateFelling(dt: number) {
+    const f = this.felling;
+    const g = this.g;
+    const light = 0.25 + 0.75 * (1 - g.env.darkness());
+    this.snowFx?.update(dt, light);
+    this.chipFx?.update(dt, light);
+    if (!f) return;
+    f.time += dt;
+    const t = f.t;
+    const H = Math.max(2, t.height - CUT_H);
+    if (f.stage === 'chop') {
+      // Step in to the trunk.
+      const p = g.player.position;
+      const k = Math.min(1, dt * 5);
+      p.x += (f.stand.x - p.x) * k;
+      p.z += (f.stand.z - p.z) * k;
+      const before = (f.chopT % SWING) / SWING;
+      f.chopT += dt;
+      const after = (f.chopT % SWING) / SWING;
+      const crossed = before < SWING_HIT ? after >= SWING_HIT || after < before : false;
+      if (crossed) {
+        f.hits++;
+        g.audio.chop();
+        f.shake = Math.min(0.02, 0.05 / H);
+        // Chips fly out of the kerf toward you, a little snow shakes down off the crown.
+        const toYou = f.dir.clone().negate();
+        const kerf = new THREE.Vector3(t.x, t.y + CUT_H + 0.05, t.z).addScaledVector(toYou, Math.max(0.12, t.radius));
+        const wood = new THREE.Color(t.species === 'snag' ? 0xd9cdb6 : 0xe8d9a8);
+        for (let i = 0; i < 9; i++) {
+          const v = toYou.clone().multiplyScalar(this.rng.range(1.2, 3)).add(new THREE.Vector3(this.rng.range(-1.2, 1.2), this.rng.range(1, 3), this.rng.range(-1.2, 1.2)));
+          this.chipFx!.emit(kerf, v, this.rng.range(0.5, 0.9), wood);
+        }
+        if (t.species !== 'snag') {
+          for (let i = 0; i < 6; i++) {
+            const at = new THREE.Vector3(t.x + this.rng.range(-1, 1), t.y + H * this.rng.range(0.4, 0.95), t.z + this.rng.range(-1, 1));
+            this.snowFx!.emit(at, new THREE.Vector3(0, -0.3, 0), this.rng.range(1, 1.8), new THREE.Color(0xeef2f7));
+          }
+        }
+        if (f.hits >= f.swings) {
+          f.stage = 'lean';
+          f.time = 0;
+          g.audio.treeCrack();
+          this.placeStump(t);
+        }
+      }
+    } else if (f.stage === 'lean') {
+      // The hinge holds for a moment, then lets go.
+      f.theta = 0.035 * smooth(0, 0.9, f.time);
+      if (f.time > 0.9) {
+        f.stage = 'fall';
+        f.time = 0;
+        f.omega = 0.12;
+      }
+    } else if (f.stage === 'down' && f.omega === 0) {
+      // Lying in the snow. A moment to take it in, then the bucking.
+      if (f.time > 1.6) {
+        const then = f.then;
+        f.then = () => {};
+        then();
+      }
+    } else {
+      // A pole pivoting on its stump: θ'' = (3g / 2L)·sinθ, with a little air drag.
+      const alpha = ((3 * 9.81) / (2 * H)) * Math.sin(f.theta) - f.omega * 0.15;
+      f.omega += alpha * dt;
+      f.theta += f.omega * dt;
+      if (!f.swished && f.theta > 0.6) {
+        f.swished = true;
+        if (t.species !== 'snag') g.audio.treeSwish(Math.min(1, H / 12));
+      }
+      // Has the trunk reached the snow? Test points along it against the ground there.
+      const hit = this.trunkContact(f, H);
+      if (hit && f.omega > 0) {
+        const speed = f.omega;
+        f.theta = hit;
+        if (f.bounces === 0) this.landed(f, H, speed);
+        f.bounces++;
+        f.omega = f.bounces < 3 && speed > 0.25 ? -speed * 0.16 : 0;
+        if (f.stage === 'fall') {
+          f.stage = 'down';
+          f.time = 0;
+        }
+      }
+    }
+    // Pose: the fall plus the wobble from the last hit.
+    f.shake *= Math.exp(-dt * 7);
+    const wobble = f.shake * Math.sin(f.time * 38);
+    f.pivot.quaternion.setFromAxisAngle(f.axis, f.theta + wobble);
+  }
+
+  /** The angle at which the trunk touches the snow now, or 0 if it is still clear. */
+  private trunkContact(f: Felling, H: number): number {
+    const world = this.g.world;
+    const base = f.pivot.position;
+    const up = new THREE.Vector3();
+    for (const s of [1, 0.75, 0.5]) {
+      up.set(0, s * H, 0).applyAxisAngle(f.axis, f.theta);
+      const x = base.x + up.x;
+      const z = base.z + up.z;
+      const clear = base.y + up.y - world.groundHeight(x, z);
+      const r = Math.max(0.05, f.t.radius * (1 - s * 0.7));
+      if (clear < r) {
+        // Back off to the angle where this point just rests on the snow.
+        const drop = r - clear;
+        return f.theta - drop / Math.max(0.5, s * H);
+      }
+    }
+    return 0;
+  }
+
+  /** The tree has hit the ground: thump, powder thrown up along the trunk. */
+  private landed(f: Felling, H: number, speed: number) {
+    const g = this.g;
+    const t = f.t;
+    g.audio.treeThud(Math.min(1, (H / 12) * Math.min(1, speed / 1.2)));
+    const white = new THREE.Color(0xf2f5f9);
+    const n = Math.round(Math.min(140, 30 + H * 8));
+    for (let i = 0; i < n; i++) {
+      const s = this.rng.range(0.08, 1);
+      const at = new THREE.Vector3(0, s * H, 0).applyAxisAngle(f.axis, f.theta).add(f.pivot.position);
+      at.y = g.world.groundHeight(at.x, at.z) + 0.1;
+      const side = new THREE.Vector3(f.axis.x, 0, f.axis.z).multiplyScalar(this.rng.range(-2.5, 2.5));
+      const v = side.add(new THREE.Vector3(0, this.rng.range(0.6, 3) * (t.species === 'snag' ? 0.8 : 1), 0)).addScaledVector(f.dir, this.rng.range(0, 1.5));
+      at.addScaledVector(new THREE.Vector3(f.axis.x, 0, f.axis.z), this.rng.range(-0.5, 0.5));
+      this.snowFx!.emit(at, v, this.rng.range(1.2, 2.6), white);
+    }
+    if (t.species !== 'snag') {
+      // The crown's load of snow, shaken off in the air as it comes down.
+      for (let i = 0; i < 40; i++) {
+        const at = new THREE.Vector3(this.rng.range(-0.8, 0.8), this.rng.range(0.5, 1) * H, this.rng.range(-0.8, 0.8)).applyAxisAngle(f.axis, f.theta).add(f.pivot.position);
+        at.y = Math.max(at.y, g.world.groundHeight(at.x, at.z) + 0.6);
+        this.snowFx!.emit(at, new THREE.Vector3(this.rng.range(-0.5, 0.5), this.rng.range(0.6, 2), this.rng.range(-0.5, 0.5)), this.rng.range(1.5, 2.8), white);
+      }
+    }
   }
 
   private fell(t: TreeInstance) {
-    const g = this.g;
-    g.world.fellTree(t);
+    this.g.world.fellTree(t);
+    this.placeStump(t);
+  }
+
+  private placeStump(t: TreeInstance) {
     if (this.stump) {
       const s = this.stump.clone(true);
       const w = (this.stump.userData.width as number) || 0.6;
@@ -825,6 +1120,7 @@ export class Bushcraft {
   update(dt: number) {
     const g = this.g;
     const t = g.realSeconds;
+    this.updateFelling(dt);
     this.flameMat.uniforms.uTime.value = t;
     this.burnFires((dt * GAME_MINUTES_PER_SECOND) / 60);
     for (const f of this.fires) {
@@ -872,7 +1168,7 @@ export class Bushcraft {
     else this.runIt.position.set(0, -1e4, 0);
     this.target = null;
     let best = Infinity;
-    for (const tr of this.targetRun && d.y < -0.3 ? [] : this.treesNear(o.x, o.z, 3)) {
+    for (const tr of this.felling || (this.targetRun && d.y < -0.3) ? [] : this.treesNear(o.x, o.z, 3)) {
       const ty = Math.min(o.y, tr.y + 1.4);
       _t.set(tr.x - o.x, ty - o.y, tr.z - o.z);
       const along = _t.dot(d);
@@ -892,6 +1188,10 @@ export class Bushcraft {
   }
 
   dispose() {
+    if (this.felling) this.g.world.forest.disposeTreeObject(this.felling.pivot);
+    this.felling = null;
+    this.snowFx?.dispose();
+    this.chipFx?.dispose();
     this.group.removeFromParent();
     this.flameMat.dispose();
   }

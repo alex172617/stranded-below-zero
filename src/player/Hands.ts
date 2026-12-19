@@ -58,6 +58,8 @@ export interface HandState {
   /** The rifle: 0 carried low and ready, 1 at the shoulder; and its recoil (1 at the shot, decaying). */
   aim?: number;
   recoil?: number;
+  /** Chopping with the hatchet: swing phase 0..1 (the blade lands at 0.6), or null. */
+  chop?: number | null;
 }
 
 /** Light sources the viewmodel copies from the world. */
@@ -1033,6 +1035,28 @@ export class Hands {
         pos = pos.lerp(shoulder, a).add(new THREE.Vector3(0, 0.01, 0.05).multiplyScalar(rc));
         fwd = fwd.lerp(new THREE.Vector3(0, -0.02 - 0.12 * (1 - k), -1), a).normalize().add(new THREE.Vector3(0, 0.25 * rc, 0)).normalize();
         back = back.lerp(new THREE.Vector3(1, 0.05, 0), a);
+      }
+      if (this.heldId === 'axe' && s.chop != null) {
+        // A felling swing: cocked back over the right shoulder, driven across and down
+        // into the trunk, a jolt as it bites, then drawn back out.
+        const ph = s.chop;
+        const cock = { p: v3([0.27, 0.03, -0.34]), f: v3([0.3, 0.6, 0.75]), b: v3([0.7, 0.45, 0.55]) };
+        const bite = { p: v3([0.0, -0.2, -0.52]), f: v3([-0.95, 0.02, -0.3]), b: v3([0.45, 0.3, 0.85]) };
+        const rest = { p: pos.clone(), f: fwd.clone(), b: back.clone() };
+        const mix = (a: typeof rest, c: typeof rest, u: number) => ({ p: a.p.clone().lerp(c.p, u), f: a.f.clone().lerp(c.f, u).normalize(), b: a.b.clone().lerp(c.b, u).normalize() });
+        let k: typeof rest;
+        if (ph < 0.45) k = mix(rest, cock, ease(ph / 0.45));
+        else if (ph < 0.6) {
+          const u = (ph - 0.45) / 0.15;
+          k = mix(cock, bite, u * u); // accelerating into the cut
+        } else if (ph < 0.72) {
+          k = mix(bite, bite, 0);
+          const j = (1 - (ph - 0.6) / 0.12) * (s.reducedMotion ? 0.002 : 0.008);
+          k.p.add(new THREE.Vector3(Math.sin(ph * 400) * j, Math.cos(ph * 330) * j, 0));
+        } else k = mix(bite, rest, ease((ph - 0.72) / 0.28));
+        pos = k.p;
+        fwd = k.f;
+        back = k.b;
       }
       this.holdAt(R, this.heldId, pos, fwd, back);
       rp = this.gripPose(this.heldId, s.handwear);

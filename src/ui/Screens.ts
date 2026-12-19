@@ -5,8 +5,9 @@ import { applyPreset, type Preset, type Settings } from '../core/Settings';
 import { DISCLAIMER } from '../education/principles';
 import { NAME_MAX, SOFT_LIMIT, HARD_LIMIT, nameProblem, cleanName, suggestName, oldestExpedition, defaultName, type Expedition } from '../core/Expeditions';
 import { buildChecklist } from './Checklist';
+import type { GoalStep, GoalView } from '../missions/Mission';
 
-type PanelId = 'new' | 'replay' | 'howto' | 'checklist' | 'settings' | 'credits';
+type PanelId = 'new' | 'replay' | 'howto' | 'checklist' | 'settings' | 'credits' | 'goal';
 
 export class Screens {
   readonly loading: HTMLDivElement;
@@ -33,6 +34,8 @@ export class Screens {
   /** Saves here and quits; returns why it could not save, or null once it has. */
   onSaveQuit: () => string | null = () => null;
   onQuitUnsaved: () => void = () => {};
+  /** The road home for the Objective page (null outside a run). */
+  goalView: () => GoalView | null = () => null;
   /** The expedition's current save ("Day 2, 09:10 · Morning"), if any. */
   lastSave: () => string | null = () => null;
   onSettingsChanged: (s: Settings, needsReload: boolean) => void = () => {};
@@ -133,6 +136,7 @@ export class Screens {
           'nav',
           { style: 'display:flex;flex-direction:column;gap:2px;width:300px' },
           h('button', { class: 'btn', onclick: () => this.onResume() }, 'Resume'),
+          h('button', { class: 'btn', 'data-panel': 'goal', onclick: () => this.showGoal() }, 'Objective'),
           h('button', { class: 'btn', 'data-panel': 'howto', onclick: () => this.showHowTo() }, 'How to Play'),
           h('button', { class: 'btn', 'data-panel': 'settings', onclick: () => this.showSettings() }, 'Settings'),
           h('button', { class: 'btn', onclick: () => this.onRestart() }, 'Restart Expedition'),
@@ -309,6 +313,28 @@ export class Screens {
 
   showHowTo() {
     this.toggle('howto', () => this.renderHowTo());
+  }
+
+  showGoal() {
+    this.toggle('goal', () => this.renderGoal());
+  }
+
+  private renderGoal() {
+    const v = this.goalView();
+    if (!v) return;
+    const MARK = { done: '✓', now: '→', todo: '·' } as const;
+    const list = (steps: GoalStep[]) =>
+      h('ol', { class: 'goal-steps' }, ...steps.map((st) => h('li', { class: st.state }, h('span', { class: 'm' }, MARK[st.state]), h('span', {}, h('span', { class: 'l' }, st.label), st.detail && st.state !== 'done' ? h('span', { class: 'd' }, st.detail) : ''))));
+    this.panel(
+      'goal',
+      'Objective',
+      h('p', { class: 'goal-lead' }, v.lead),
+      h('h2', { class: 'section' }, 'Get through the storm'),
+      list(v.steps),
+      h('h2', { class: 'section' }, 'Then choose your way out'),
+      ...v.ways.map((w) => h('div', { class: 'goal-way' }, h('h3', {}, w.name), h('p', {}, w.text), list(w.steps), w.note ? h('p', { class: 'note' }, w.note) : '')),
+      h('p', { class: 'note', style: 'margin-top:16px' }, v.after),
+    );
   }
 
   private renderHowTo() {

@@ -55,6 +55,7 @@ export class Hud {
   private objChapter: HTMLDivElement;
   private objText: HTMLDivElement;
   private objHint: HTMLDivElement;
+  private objWhy: HTMLDivElement;
   private clockTime: HTMLDivElement;
   private clockCond: HTMLDivElement;
   private vitals: Record<string, { row: HTMLDivElement; fill: HTMLDivElement; num: HTMLDivElement }> = {};
@@ -87,8 +88,9 @@ export class Hud {
     this.objChapter = h('div', { class: 'chapter' });
     this.objText = h('div', { class: 'text' });
     this.objHint = h('div', { class: 'hint' });
+    this.objWhy = h('div', { class: 'why' });
     this.objSteps = h('ul', { class: 'steps' });
-    this.objective = h('div', { class: 'objective' }, this.objChapter, this.objText, this.objSteps, this.objHint);
+    this.objective = h('div', { class: 'objective' }, this.objChapter, this.objText, this.objWhy, this.objSteps, this.objHint);
     this.clockTime = h('div', { class: 'time' });
     this.clockCond = h('div', { class: 'cond' });
     this.temp = h('div', { class: 'temp' });
@@ -174,14 +176,15 @@ export class Hud {
    * optional checklist (or a list of options to choose between) and a hint.
    * Cheap to call every second: the DOM is only touched when something changed.
    */
-  setObjective(chapter: string, text: string, hint = '', steps: ObjectiveStep[] = []) {
-    const key = JSON.stringify([chapter, text, hint, steps]);
+  setObjective(chapter: string, text: string, hint = '', steps: ObjectiveStep[] = [], why = '') {
+    const key = JSON.stringify([chapter, text, hint, steps, why]);
     if (key === this.objKey) return;
     this.objKey = key;
     const changed = this.objText.textContent !== text;
     this.objChapter.textContent = chapter;
     this.objText.textContent = text;
     this.objHint.textContent = hint;
+    this.objWhy.textContent = why;
     this.objSteps.replaceChildren(
       ...steps.map((st) =>
         h('li', { class: `${st.kind ?? 'check'}${st.done ? ' done' : ''}${st.sub ? ' sub' : ''}` }, h('span', { class: 'mark' }), h('span', { class: 'label' }, st.label, st.detail ? h('span', { class: 'detail' }, ` ${st.detail}`) : '')),

@@ -371,6 +371,38 @@ export class Forest {
     }
   }
 
+  /**
+   * A stand-alone copy of one tree for animating it (a tree being felled): the detailed
+   * model with the tree's own scale and tint, origin at the foot of the trunk, facing as
+   * the tree did (rotation about Y). Each part is a one-instance InstancedMesh with the
+   * forest's own geometry and materials, so no new shaders are compiled. Dispose with
+   * `disposeTreeObject`.
+   */
+  treeObject(t: TreeInstance): THREE.Group {
+    const g = new THREE.Group();
+    const v = this.variants.get(`${t.species}:${t.variant}`);
+    if (!v) return g;
+    const c = new THREE.Color(0.82 + t.tint * 0.3, 0.82 + t.tint * 0.28, 0.8 + t.tint * 0.22);
+    for (const src of v.lods[0]) {
+      const im = new THREE.InstancedMesh(src.geometry, src.material, 1);
+      im.setMatrixAt(0, new THREE.Matrix4());
+      if (src.instanceColor) im.setColorAt(0, c);
+      im.castShadow = true;
+      im.receiveShadow = true;
+      im.customDepthMaterial = src.customDepthMaterial;
+      im.frustumCulled = false;
+      g.add(im);
+    }
+    g.rotation.y = t.rot;
+    g.scale.setScalar(t.scale);
+    return g;
+  }
+
+  disposeTreeObject(g: THREE.Object3D) {
+    g.removeFromParent();
+    g.traverse((o) => o instanceof THREE.InstancedMesh && o.dispose());
+  }
+
   /** Render distance, and the cross-fade band to the billboards just inside it. */
   setRenderDistance(d: number) {
     this.renderDistance = d;

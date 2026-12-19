@@ -291,6 +291,7 @@ export class Game {
     S.onRestart = () => this.startExpedition(this.seed, this.expedition ?? undefined);
     S.onSaveQuit = () => this.saveAndQuit();
     S.onQuitUnsaved = () => this.quitToMenu();
+    S.goalView = () => this.mission?.goalView() ?? null;
     S.lastSave = () => {
       const cp = this.expedition ? loadCheckpoint(this.expedition.id) : null;
       return cp ? describeCheckpoint(cp) : null;
@@ -741,7 +742,9 @@ export class Game {
     const surv = this.survival;
     let held: string | null = null;
     const hunt = this.mission?.hunt;
-    if (hunt?.carried) held = 'rifle';
+    const chop = this.mission?.bush?.chopPhase ?? null;
+    if (this.mission?.bush?.felling) held = 'axe';
+    else if (hunt?.carried) held = 'rifle';
     else if (inv.flashlightOn) held = 'flashlight';
     else if (this.hotbarSel >= 0 && performance.now() - this.hotbarSelAt <= 3000) held = this.hotbarIds()[this.hotbarSel] ?? null;
     else if (inv.has('axe')) {
@@ -765,6 +768,7 @@ export class Game {
       riding: this.mission?.station?.riding ? this.mission.station.rideSpeed / 11 : null,
       aim: hunt?.aim ?? 0,
       recoil: hunt?.recoil ?? 0,
+      chop,
     });
   }
 
@@ -1275,7 +1279,7 @@ export class Game {
     const surv = this.survival;
     const hunt = this.mission?.hunt;
     // Pinned under the bear: no walking away. Aiming: no sprinting.
-    const pinned = this.mission?.wild?.pinned ?? false;
+    const pinned = (this.mission?.wild?.pinned ?? false) || !!this.mission?.bush?.felling;
     this.player.lookScale = hunt ? hunt.lookScale(s.fov) : 1;
     this.player.update(dt, this.input, { speedMul: pinned ? 0 : surv.speedMultiplier(inv.overloaded(), this.deepSnow, inv.load()), canSprint: surv.canSprint() && !pinned && (hunt?.aim ?? 0) < 0.2 }, { sensitivity: s.mouseSensitivity, invertY: s.invertY, reducedMotion: s.reducedMotion, headBob: s.headBob });
     hunt?.update(dt);

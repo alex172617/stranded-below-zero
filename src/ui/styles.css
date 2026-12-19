@@ -128,6 +128,21 @@ h2.section { font: 500 13px/1 var(--sans); letter-spacing: 0.24em; text-transfor
 .objective .text { margin-top: 7px; font: 500 16px/1.35 var(--sans); color: var(--paper); }
 .objective .hint { margin-top: 6px; font: 13px/1.4 var(--sans); color: #c3ced8; }
 .objective .hint:empty { display: none; }
+.objective .why { margin-top: 3px; font: italic 12.5px/1.4 var(--sans); color: #aebccb; }
+.objective .why:empty { display: none; }
+.goal-lead { font-size: 15px; line-height: 1.5; }
+.goal-steps { list-style: none; margin: 6px 0 14px; padding: 0; display: grid; gap: 7px; }
+.goal-steps li { display: grid; grid-template-columns: 22px 1fr; align-items: baseline; color: var(--muted); }
+.goal-steps li .m { font: 600 12px/1 var(--sans); }
+.goal-steps li.done { color: #9fb0bf; }
+.goal-steps li.done .l { text-decoration: line-through; text-decoration-color: rgba(159, 176, 191, 0.5); }
+.goal-steps li.now { color: var(--paper); }
+.goal-steps li.now .m { color: var(--orange); }
+.goal-steps li .d { display: block; font-size: 12px; color: #93a2b0; margin-top: 2px; }
+.goal-way { margin-top: 14px; padding-left: 12px; border-left: 2px solid rgba(255, 255, 255, 0.14); }
+.goal-way h3 { margin: 0 0 3px; font: 600 12px/1.2 var(--sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--paper); }
+.goal-way p { margin: 0 0 4px; font-size: 13px; color: #b9c5d0; }
+.goal-way .note { color: var(--orange); font-size: 12px; }
 .objective .steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .objective .steps li { display: grid; grid-template-columns: 18px 1fr; align-items: baseline; font: 13.5px/1.35 var(--sans); color: #e3e9ee; }
 .objective .steps li.sub { margin-left: 18px; font-size: 12.5px; }

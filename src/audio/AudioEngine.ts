@@ -385,6 +385,28 @@ export class AudioEngine {
     this.burst(this.white, 'bandpass', 1700 + Math.random() * 400, 3, 0.25, 0.001, 0.04);
   }
 
+  /** The hinge giving way as a tree starts to go: a groaning creak and splintering cracks. */
+  treeCrack() {
+    if (!this.ctx) return;
+    for (let i = 0; i < 7; i++) this.burst(this.white, 'bandpass', 1800 + Math.random() * 2200, 4, 0.22 + Math.random() * 0.2, 0.001, 0.03 + Math.random() * 0.05, 'effects', 0, i * (0.08 + Math.random() * 0.12));
+    for (let i = 0; i < 3; i++) this.burst(this.brown, 'bandpass', 160 + Math.random() * 60, 9, 0.5, 0.08, 0.35, 'effects', 0, 0.1 + i * 0.3);
+  }
+
+  /** Branches tearing through the air as a tree comes down. */
+  treeSwish(level: number) {
+    if (!this.ctx) return;
+    this.burst(this.pink, 'highpass', 900, 0.7, 0.18 * level, 0.6, 0.6);
+  }
+
+  /** A trunk hitting deep snow: a heavy thump, the powder, a last crack of branches. */
+  treeThud(size: number) {
+    if (!this.ctx) return;
+    const k = Math.min(1, Math.max(0.35, size));
+    this.burst(this.brown, 'lowpass', 120 + 80 * k, 1.2, 1.1 * k, 0.005, 0.5 + 0.4 * k);
+    this.burst(this.white, 'lowpass', 1400, 0.6, 0.3 * k, 0.02, 0.9);
+    for (let i = 0; i < 4; i++) this.burst(this.white, 'bandpass', 1500 + Math.random() * 1500, 3, 0.12 * k, 0.001, 0.05, 'effects', 0, 0.05 + Math.random() * 0.3);
+  }
+
   /** A rifle shot: a sharp crack, the low boom, and echoes off the valley sides. */
   gunshot() {
     if (!this.ctx) return;
