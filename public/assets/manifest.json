@@ -1,0 +1,76 @@
+{
+  "source": "Poly Haven (polyhaven.com)",
+  "license": "CC0 1.0",
+  "fetched": "2026-12-18T04:12:53.065Z",
+  "textures": {
+    "forest_leaves_04": {
+      "Diffuse": "textures/forest_leaves_04/diff.jpg",
+      "nor_gl": "textures/forest_leaves_04/nor_gl.jpg",
+      "arm": "textures/forest_leaves_04/arm.jpg"
+    },
+    "mud_forest": {
+      "Diffuse": "textures/mud_forest/diff.jpg",
+      "nor_gl": "textures/mud_forest/nor_gl.jpg",
+      "arm": "textures/mud_forest/arm.jpg"
+    },
+    "rock_face_03": {
+      "Diffuse": "textures/rock_face_03/diff.jpg",
+      "nor_gl": "textures/rock_face_03/nor_gl.jpg",
+      "arm": "textures/rock_face_03/arm.jpg"
+    },
+    "river_small_rocks": {
+      "Diffuse": "textures/river_small_rocks/diff.jpg",
+      "nor_gl": "textures/river_small_rocks/nor_gl.jpg",
+      "arm": "textures/river_small_rocks/arm.jpg"
+    },
+    "forest_ground_04": {
+      "Diffuse": "textures/forest_ground_04/diff.jpg",
+      "nor_gl": "textures/forest_ground_04/nor_gl.jpg",
+      "arm": "textures/forest_ground_04/arm.jpg"
+    },
+    "bark_brown_02": {
+      "Diffuse": "textures/bark_brown_02/diff.jpg",
+      "nor_gl": "textures/bark_brown_02/nor_gl.jpg",
+      "arm": "textures/bark_brown_02/arm.jpg"
+    },
+    "mossy_rock": {
+      "Diffuse": "textures/mossy_rock/diff.jpg",
+      "nor_gl": "textures/mossy_rock/nor_gl.jpg",
+      "arm": "textures/mossy_rock/arm.jpg"
+    },
+    "weathered_planks": {
+      "Diffuse": "textures/weathered_planks/diff.jpg",
+      "nor_gl": "textures/weathered_planks/nor_gl.jpg",
+      "arm": "textures/weathered_planks/arm.jpg"
+    },
+    "wood_planks_grey": {
+      "Diffuse": "textures/wood_planks_grey/diff.jpg",
+      "nor_gl": "textures/wood_planks_grey/nor_gl.jpg",
+      "arm": "textures/wood_planks_grey/arm.jpg"
+    },
+    "rusty_metal_sheet": {
+      "Diffuse": "textures/rusty_metal_sheet/diff.jpg",
+      "nor_gl": "textures/rusty_metal_sheet/nor_gl.jpg",
+      "arm": "textures/rusty_metal_sheet/arm.jpg"
+    },
+    "green_metal_rust": {
+      "Diffuse": "textures/green_metal_rust/diff.jpg",
+      "nor_gl": "textures/green_metal_rust/nor_gl.jpg",
+      "arm": "textures/green_metal_rust/arm.jpg"
+    }
+  },
+  "models": {
+    "rock_moss_set_01": "models-src/rock_moss_set_01/rock_moss_set_01.gltf",
+    "rock_moss_set_02": "models-src/rock_moss_set_02/rock_moss_set_02.gltf",
+    "tree_stump_01": "models-src/tree_stump_01/tree_stump_01.gltf",
+    "dead_tree_trunk": "models-src/dead_tree_trunk/dead_tree_trunk.gltf",
+    "dry_branches_medium_01": "models-src/dry_branches_medium_01/dry_branches_medium_01.gltf",
+    "vintage_radio_transceiver": "models-src/vintage_radio_transceiver/vintage_radio_transceiver.gltf",
+    "wooden_crate_02": "models-src/wooden_crate_02/wooden_crate_02.gltf",
+    "vintage_flashlight": "models-src/vintage_flashlight/vintage_flashlight.gltf",
+    "WoodenTable_01": "models-src/WoodenTable_01/WoodenTable_01.gltf",
+    "barrel_stove": "models-src/barrel_stove/barrel_stove.gltf",
+    "rock_07": "models-src/rock_07/rock_07.gltf",
+    "portable_generator": "models-src/portable_generator/portable_generator.gltf"
+  }
+}

@@ -1,0 +1,73 @@
+# Devpost Submission Draft: STRANDED: Below Zero
+
+> Draft for the author to edit. Fill in the bracketed parts. Do not add playtest results, learning outcomes or statistics unless you have actually collected them.
+
+**Tagline:** Survive a blizzard and a long winter night, then learn exactly which of your decisions kept you alive.
+
+**Event:** Hackstead: Winterfest. Theme: Winter Emergency Services.
+
+## Inspiration
+
+Winter emergencies are usually not one dramatic moment. They are a chain of ordinary decisions: whether to put the hat on now, whether to bring in more firewood before dark, whether to run a camp stove indoors because it is cold. Agencies like the CDC, the National Weather Service, Ready.gov and the Red Cross publish clear guidance, but reading a list is different from choosing under pressure. We wanted a game where those choices have consequences you feel, followed by a debrief that explains each one and links to the official guidance.
+
+## What it does
+
+A helicopter drops you at a remote research station in the Alaska backcountry in December, with pickup in three days. Then an emergency broadcast: a severe blizzard is arriving early, the pickup is cancelled, and the station's power and radio go dead. Your goal is to survive, establish communication and arrange a safe evacuation, in five chapters (The Drop, The Warning, Cut Off, The Last Signal, Extraction) with four endings: Rescued, Sheltered, Self-Rescue and Lost. To get home you have to:
+
+- put on the right layers and keep them dry;
+- shelter when the blizzard hits, and prepare the cabin for a night that lasts until after 9 a.m. (fuel, dry clothes, food, water);
+- get water by melting snow, not eating it;
+- avoid running a camp stove indoors (carbon monoxide);
+- in the morning, restart the station generator and try the radio;
+- then choose: stay put for the flight Dispatch promises, cross a half-frozen river to repair the relay and call for help, or repair an old snowmachine and ride out on your own (rated risky, because nobody knows your route).
+
+The survival systems are connected and shown plainly on the HUD:
+- body heat depends on wind chill (the NWS formula), clothing insulation and wetness;
+- wet clothing loses most of its insulation;
+- frostbite risk rises faster without a hat, and fastest with bare hands (mittens protect better than gloves, but are clumsier);
+- stove fuel burns on the game clock.
+
+A **Decision Engine** records 23 kinds of decisions and judges each one in context: weather, wind chill, daylight, your condition, your gear and your location.
+
+At the end, a **Survival Assessment** gives you:
+- a **preparedness score out of 100**, broken down by area;
+- what you did well, what put you at risk, and what to do differently;
+- a decision timeline;
+- a printable **winter preparedness checklist**.
+
+Every real-world principle links to its source. It is kept visibly separate from the "In this simulation" note, which explains how the game simplifies it.
+
+## How we built it
+
+Below Zero is built on the author's earlier project, STRANDED, a wilderness survival simulator. ORIGINS.md lists what was reused and what is new.
+
+- Three.js (WebGL2), TypeScript and Vite. There is no backend, no accounts and no runtime AI.
+- The world is an Alaskan valley: procedural boreal trees (white and black spruce, paper birch, dead spruce, willow), open muskeg, shelf ice on the river, forest that carries on past the map to the foothills, and mountain ranges out to about 11 km with rock detail shaded per pixel and haze that follows the weather. The low December sun, long twilights and aurora follow about 62° N.
+- Snow is a shader injected into every material: it settles on upward-facing surfaces and is masked out of building interiors. Terrain snow has packed trails, drifts and glints. Falling snow is GPU billboards with wind drift. The blizzard is whiteout fog plus a howling wind synthesized with Web Audio.
+- The survival model, Decision Engine and evaluators are plain, deterministic TypeScript, covered by unit tests.
+- Automated headless-Chrome playthroughs run three routes (careful, mixed, risky) from the main menu to the assessment.
+- On first launch, a graphics preset is chosen from the GPU and CPU so that ordinary laptops start on a lighter setting.
+
+## Challenges
+
+- Making snow cover everything (trees, rocks, roofs, props) without hand-authoring each asset, while keeping it out of building interiors.
+- Balancing the cold so that it is dangerous and readable but not hopeless, and so that preparation visibly changes how the night goes.
+- Keeping educational claims honest. Every claim was checked against the source page, unverifiable advice was left out, and game mechanics are labelled as simplifications.
+
+## What we learned
+
+[Author: fill in]
+
+## What's next
+
+- Real playtesting with players, then tuning based on what they found unclear.
+- Real-device testing on Chromebooks and older laptops. It has not been possible yet.
+- A car-stranding scenario, since many winter emergencies happen on the road.
+
+## Built with
+
+three.js, TypeScript, Vite, Vitest, Playwright, Web Audio API, Poly Haven (CC0 assets), Blender (for two procedural models in the original STRANDED)
+
+## Disclaimer
+
+STRANDED: Below Zero is a simulation for practicing decision-making. It does not replace first-aid training, professional instruction or emergency services.

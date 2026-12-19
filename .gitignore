@@ -1,0 +1,10 @@
+node_modules
+dist
+assets-src
+test-results
+playwright-report
+.DS_Store
+*.local
+screenshots
+__pycache__/
+*.pyc
