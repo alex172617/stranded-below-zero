@@ -733,16 +733,13 @@ export class Mission {
       case 0:
         if (!this.completed.has('cabin') && !this.flags.leftLz && !(inv.wearing('parka') && inv.wearing('hat') && inv.handwear() !== 'bare')) {
           text = 'Put on the winter gear from the supply crate';
-          why = 'You are here for three days of fieldwork. Get dressed for the cold first.';
           hint = 'The crate is here in the landing clearing';
           steps = [step('Parka', inv.wearing('parka')), step('Wool hat', inv.wearing('hat')), step('Gloves', inv.handwear() !== 'bare'), step('Flashlight', inv.has('flashlight'), '(optional)')];
         } else if (!this.completed.has('cabin')) {
           text = 'Follow the Station Trail to the ranger cabin';
-          why = 'The cabin is your base: shelter, a stove and the station radio.';
           hint = 'The packed trail with red-topped marker stakes, leaving the clearing to the northeast';
         } else {
           text = 'Get warm: light the cabin stove';
-          why = 'The cold is what kills out here. A warm cabin keeps you alive.';
           if (this.woodbox > 0 || inv.has('firewood')) hint = 'The wood stove is inside the cabin';
           else steps = [step('Fetch firewood', false, '(the woodpile by the door)'), step('Light the wood stove', false)];
         }
@@ -757,7 +754,6 @@ export class Mission {
           const fuelHours = this.stoveLit ? this.stoveFuel + (this.woodbox + inv.count('firewood')) * LOAD_HOURS : 0;
           const enough = this.stoveLit && fuelHours >= hours;
           text = this.flags.stormArrived || g.env.lightLevel() !== 'day' ? 'Wait out the blizzard: get ready for the night' : 'Get the cabin ready before the storm hits';
-          why = 'Your pickup is cancelled and the power is out. Nobody can come tonight: get through to morning.';
           steps = [
             step('Keep the stove burning', this.stoveLit, '(it has gone out: light it again)'),
             step(`Firewood to last until morning: ${Math.floor(fuelHours)} of ${Math.ceil(hours)} h`, enough, `(${this.woodpile > 0 ? `${this.woodpile} armloads left on the woodpile by the door` : 'gather dead wood outside'})`),
@@ -786,14 +782,12 @@ export class Mission {
           }
         } else {
           text = 'Call for help on the station radio';
-          why = 'Let Dispatch know you are stranded.';
           hint = 'The radio is on the table inside the cabin';
         }
         break;
       case 3: {
         if (this.completed.has('tower')) {
           text = 'Repair the relay and send a distress call';
-          why = 'With the relay working, Dispatch will hear you and send the rescue helicopter.';
           hint = !this.tower.fuse && !inv.has('fuse') ? 'You need the spare fuse from the ranger cabin shelf' : !this.tower.fuelled && !inv.has('fuel') ? 'The hut generator needs a can of fuel from the Research Camp' : 'The control panel is inside the equipment hut';
           steps = [
             step('Fit the spare fuse', this.tower.fuse),
@@ -807,7 +801,6 @@ export class Mission {
         const waiting = this.flightAt !== null && !this.tower.transmitted && this.heli === 'none';
         if (this.plan === 'rescue') {
           text = 'Get to Relay Tower 3 and call for rescue';
-          why = 'Your plan: fix the relay so Dispatch can hear your distress call.';
           steps = [
             step('Topographic map', inv.has('map'), '(cabin table)'),
             step('Spare fuse', inv.has('fuse') || this.tower.fuse, '(cabin shelf)'),
@@ -817,13 +810,12 @@ export class Mission {
             step('Cross the river', this.completed.has('river'), '(damaged footbridge, or the ford downstream)'),
             step('Climb to Relay Tower 3', false, '(east ridge)'),
           ];
-          hint = this.completed.has('river') ? 'Climb the Ridge Switchbacks to the tower' : 'Change plan any time: pause menu, Objective';
+          hint = this.completed.has('river') ? 'Climb the Ridge Switchbacks to the tower' : '';
           break;
         }
         if (this.plan === 'wait' && waiting) {
           const nights = this.nightsUntilFlight();
           text = nights > 0 ? `Wait it out: ${nights} more night${nights === 1 ? '' : 's'} until the welfare flight` : 'The welfare flight comes today: be at the landing clearing';
-          why = `Your plan: stay alive at the cabin until day ${Math.floor(this.flightAt! / 1440) + 1}, about ${hhmm(this.flightAt!)}.`;
           const hours = this.hoursUntilMorning();
           const fuelHours = this.stoveLit ? this.stoveFuel + (this.woodbox + inv.count('firewood')) * LOAD_HOURS : 0;
           steps = nights > 0
@@ -834,19 +826,17 @@ export class Mission {
                 step('Sleep on the bunk when it gets dark', false),
               ]
             : [step('Walk down the Station Trail to the landing clearing', this.completed.has('lzReturn'))];
-          hint = 'Change plan any time: pause menu, Objective';
+          hint = nights > 0 ? `The flight comes on day ${Math.floor(this.flightAt! / 1440) + 1}, about ${hhmm(this.flightAt!)}` : '';
           break;
         }
         if (this.plan === 'sled') {
           text = 'Repair the old snowmachine and ride out';
-          why = 'Your plan: get yourself out along the Winter Trail. Nobody will know where you are.';
           steps = [
             step('Find the snowmachine', st.sled.inspected, '(Abandoned Research Camp)'),
             step('Fit a new spark plug', st.sled.plug, inv.has('sparkplug') ? '' : '(Equipment Shed)'),
             step('Refuel the tank', st.sled.fuelled, inv.has('fuel') ? '' : '(a fuel can from the Research Camp)'),
             step('Ride out the Winter Trail in daylight, out of the storm', false),
           ];
-          hint = 'Change plan any time: pause menu, Objective';
           break;
         }
         text = 'Choose how to get out';
@@ -893,19 +883,15 @@ export class Mission {
           hint = 'Then sleep until morning, and be at Ridge Meadow when the rotors come';
         } else if (this.heli === 'grounded') {
           text = g.env.grounded() ? 'Shelter until the storm clears' : 'Stay sheltered until daylight';
-          why = 'Rescue is coming once the weather lets it fly.';
           hint = 'The helicopter cannot fly yet. The equipment hut and the cabin are shelter';
         } else if (!reached) {
           text = `Reach ${zone} for pickup`;
-          why = 'The helicopter is coming. Be where it can land.';
           hint = this.heliZone === 'lz' ? 'Down the Station Trail, where you were dropped off' : 'About 160 m south along the Ridge Trail';
         } else if (this.heli === 'inbound') {
           text = 'Stay warm until the helicopter arrives';
-          why = 'Almost there. Do not let the cold get you now.';
           hint = inv.has('flare') ? 'Keep a flare ready for when it is overhead' : 'Your flashlight can signal it (F, three flashes)';
         } else {
           text = this.heli === 'landed' ? 'Board the helicopter' : 'Signal the helicopter';
-          why = this.heli === 'landed' ? '' : 'The crew has to see you before it can land.';
           hint = this.heli === 'circling' ? (inv.has('flare') ? 'Light a flare from your hotbar, or flash your light three times (F)' : 'No flare: flash your light three times (F)') : '';
         }
         break;
@@ -914,7 +900,6 @@ export class Mission {
     if (this.station?.riding) {
       text = 'Follow the Winter Trail west toward the highway';
       hint = 'Stay on the packed trail';
-      why = 'You are getting yourself out. Nobody knows you left.';
       steps = [];
     }
     g.hud.setObjective(`Chapter ${this.chapter + 1} of ${CHAPTERS.length} · ${CHAPTERS[this.chapter]}`, text, hint, steps, why);

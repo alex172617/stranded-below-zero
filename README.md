@@ -103,7 +103,7 @@ No accounts and no network calls at runtime, other than loading the game's own f
 
 **Expeditions and seeds.** You name an expedition before it starts, and Replay Expedition lists them with their attempts, last result and best score. Behind each name is a random seed that generates that expedition's landscape: the shape of the hills, where the forest and dead wood grow, where animals turn up, and small shifts in the weather timing (the start time by up to 10 game minutes, the cloud, snow and blizzard by a few game minutes each). The station, the trails, the supplies and the story are authored and the same on every expedition, so every one can be completed.
 
-**Objective.** The objective panel (top left) shows the current task, why it matters and what it needs. Pause → **Objective** shows the whole road home: the steps through the storm, ticked off as you go, and the three ways out with the next step on each.
+**Objective.** The objective panel (top left) shows the current task and what it needs, plus a line on why at the three moments where that is not obvious (restoring power, choosing a way out, the second night). Pause → **Objective** shows the whole road home: the steps through the storm, ticked off as you go, and the three ways out with the next step on each.
 
 **Choosing your ending.** Once the station radio shows that Dispatch cannot hear you, the game asks you to choose your way out: fix Relay Tower 3 and call for rescue, dig in and wait for the day-4 welfare flight, or repair the old snowmachine and ride out (or decide later). The objectives then follow that plan. You can change it any time on the Objective page, until a helicopter is on its way or you have ridden off.
 
