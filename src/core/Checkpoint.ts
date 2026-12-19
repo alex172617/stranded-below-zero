@@ -1,14 +1,16 @@
 /**
  * Checkpoints: one saved point per expedition, kept only in this browser
  * (localStorage; nothing is sent anywhere). The game saves automatically when
- * you wake after a night and when a chapter begins, never on demand, so risky
- * moments cannot be retried from just before them. Continuing rebuilds the
+ * you wake after a night and when a chapter begins, and Save and Quit in the
+ * pause menu saves where you stand (not while the helicopter is in the air,
+ * on the snowmachine, or with the camp stove burning). Continuing rebuilds the
  * expedition's world from its seed, then puts the saved state back on top.
  *
  * Saved: the clock and weather, the pack, body state, decisions so far, the
- * story and repairs, items taken and items set down, and trees felled.
- * Not saved (they start fresh on continuing): animals and carcasses, campfires
- * and set snares, and radio lines that were still playing.
+ * story and repairs, items taken and items set down, trees felled, campfires
+ * and set snares.
+ * Not saved (they start fresh on continuing): animals and carcasses, and radio
+ * lines that were still playing.
  */
 export interface Checkpoint {
   version: 1;

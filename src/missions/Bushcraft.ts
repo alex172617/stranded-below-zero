@@ -722,6 +722,19 @@ export class Bushcraft {
       return;
     }
     g.inventory.remove('snare', 1, 'used');
+    // Gameplay odds: a snare on an active run catches within a few game hours, most of the time.
+    const caught = this.rng.next() < 0.8;
+    this.makeSnare(p, caught ? g.env.time + this.rng.range(45, 150) : Infinity);
+    g.audio.pickup();
+    g.hud.notify('Snare set across the run · check back in a few hours');
+    if (!this.flags.snareRecorded) {
+      this.flags.snareRecorded = true;
+      g.decisions.record('snare-set', g.decisions.has('fire-base') ? 'after-fire' : 'before-fire');
+    }
+  }
+
+  private makeSnare(p: THREE.Vector3, catchAt: number): Snare {
+    const g = this.g;
     const id = `snare-${this.snareCount++}`;
     const group = new THREE.Group();
     group.position.copy(p);
@@ -745,17 +758,22 @@ export class Bushcraft {
     }
     hare.visible = false;
     group.add(stake, loop, wire, hare);
-    const run = this.runs.find((r) => r.pts.includes(p));
+    // Lie along the run (the nearest point of any run: a restored snare has a copied position).
+    let run: HareRun | undefined;
+    let i = -1;
+    let best = 2;
+    for (const r of this.runs)
+      r.pts.forEach((q, k) => {
+        const d = q.distanceTo(p);
+        if (d < best) [best, run, i] = [d, r, k];
+      });
     if (run) {
-      const i = run.pts.indexOf(p);
       const a = run.pts[Math.max(0, i - 1)];
       const b = run.pts[Math.min(run.pts.length - 1, i + 1)];
       group.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
     }
     this.group.add(group);
-    // Gameplay odds: a snare on an active run catches within a few game hours, most of the time.
-    const caught = this.rng.next() < 0.8;
-    const sn: Snare = { id, pos: p.clone(), catchAt: caught ? g.env.time + this.rng.range(45, 150) : Infinity, group, hare };
+    const sn: Snare = { id, pos: p.clone(), catchAt, group, hare };
     this.snares.push(sn);
     g.interactions.add({
       id, position: p.clone().add(new THREE.Vector3(0, 0.15, 0)), radius: 0.4, reach: 2.4,
@@ -763,12 +781,29 @@ export class Bushcraft {
       prompt: () => (g.env.time >= sn.catchAt ? 'A hare is in the snare: take it' : 'Check the snare'),
       action: () => this.checkSnare(sn),
     });
-    g.audio.pickup();
-    g.hud.notify('Snare set across the run · check back in a few hours');
-    if (!this.flags.snareRecorded) {
-      this.flags.snareRecorded = true;
-      g.decisions.record('snare-set', g.decisions.has('fire-base') ? 'after-fire' : 'before-fire');
+    return sn;
+  }
+
+  /** Campfires and set snares, for a checkpoint (JSON has no Infinity: an empty snare is null). */
+  snapshotCamp() {
+    return {
+      fires: this.fires.map((f) => ({ x: f.pos.x, y: f.pos.y, z: f.pos.z, base: f.base, fuel: f.fuel, lit: f.lit, sank: f.sankRecorded, decisionId: f.decisionId })),
+      snares: this.snares.map((s) => ({ x: s.pos.x, y: s.pos.y, z: s.pos.z, catchAt: Number.isFinite(s.catchAt) ? s.catchAt : null })),
+    };
+  }
+
+  /** Puts saved campfires and snares back (continuing from a checkpoint). */
+  restoreCamp(c: ReturnType<Bushcraft['snapshotCamp']> | undefined) {
+    if (!c) return;
+    for (const s of c.fires) {
+      const f = this.makeFire(new THREE.Vector3(s.x, s.y, s.z), s.base);
+      f.fuel = s.fuel;
+      f.lit = s.lit;
+      f.sankRecorded = s.sank;
+      f.decisionId = s.decisionId;
+      f.age = 10; // already burning, no build-up
     }
+    for (const s of c.snares) this.makeSnare(new THREE.Vector3(s.x, s.y, s.z), s.catchAt ?? Infinity);
   }
 
   private checkSnare(sn: Snare) {

@@ -568,7 +568,16 @@ export class Mission {
 
   /** Whether now is a sensible moment to save (no flight under way, not riding out, not ending). */
   canCheckpoint(): boolean {
-    return !this.ending && (this.heli === 'none' || this.heli === 'grounded') && !this.station?.riding && this.campStoveT <= 0;
+    return this.saveBlocker() === null;
+  }
+
+  /** Why the game cannot be saved right now, or null when it can. */
+  saveBlocker(): string | null {
+    if (this.ending) return 'The expedition is ending.';
+    if (this.heli !== 'none' && this.heli !== 'grounded') return 'The helicopter is in the air.';
+    if (this.station?.riding) return 'You are riding the snowmachine.';
+    if (this.campStoveT > 0) return 'The camp stove is burning.';
+    return null;
   }
 
   /** Plain data for a checkpoint. */
@@ -597,6 +606,7 @@ export class Mission {
       taken: [...this.taken],
       dropped: [...this.droppedItems.values()].filter((d) => d.n > 0),
       felled: this.bush.felledTrees(),
+      camp: this.bush.snapshotCamp(),
       bushFlags: { ...this.bush.flags },
       mag: this.hunt.mag,
       station: this.station.snapshot(),
@@ -637,6 +647,7 @@ export class Mission {
     }
     for (const d of s.dropped) this.spawnDropped(d.id, d.n, d.state, d.pos);
     this.bush.restoreFelled(s.felled);
+    this.bush.restoreCamp(s.camp);
     Object.assign(this.bush.flags, s.bushFlags);
     this.hunt.mag = s.mag;
     this.station.restore(s.station);

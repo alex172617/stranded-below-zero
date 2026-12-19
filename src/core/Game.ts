@@ -289,7 +289,12 @@ export class Game {
     S.onWarmUp = () => void this.audio.start().catch(() => {});
     S.onResume = () => this.resume();
     S.onRestart = () => this.startExpedition(this.seed, this.expedition ?? undefined);
-    S.onQuit = () => this.endMission('abandoned', 'You abandoned the expedition from the pause menu.');
+    S.onSaveQuit = () => this.saveAndQuit();
+    S.onQuitUnsaved = () => this.quitToMenu();
+    S.lastSave = () => {
+      const cp = this.expedition ? loadCheckpoint(this.expedition.id) : null;
+      return cp ? describeCheckpoint(cp) : null;
+    };
     S.onSettingsChanged = (s) => {
       saveSettings(s);
       this.camera.fov = s.fov;
@@ -559,12 +564,49 @@ export class Game {
     if (!p || this.state !== 'playing' || !this.mission || !this.expedition || this.outcome) return;
     if (this.realSeconds - p.at < 2 || this.modals.open || !this.mission.canCheckpoint()) return;
     this.pendingCheckpoint = null;
+    const cp = this.writeCheckpoint(p.label);
+    if (cp) this.hud.notify(`Progress saved · ${describeCheckpoint(cp)}`, 'info', 2500);
+  }
+
+  /**
+   * Pause menu: save right here and go back to the menu. If this moment cannot be saved
+   * (the helicopter is in the air, say), nothing happens and the reason comes back, so the
+   * pause menu can offer to quit to the last save instead.
+   */
+  private saveAndQuit(): string | null {
+    if (!this.mission || !this.expedition) return 'This run has no expedition to save to.';
+    const blocked = this.mission.saveBlocker();
+    if (blocked) return blocked;
+    if (!this.writeCheckpoint('Saved and quit')) return 'This browser would not store the save (storage may be full or turned off).';
+    this.quitToMenu();
+    return null;
+  }
+
+  /** Leaves the run for the main menu. Nothing is recorded as an attempt; the save is kept. */
+  private quitToMenu() {
+    if (this.state !== 'paused' && this.state !== 'playing') return;
+    this.pendingCheckpoint = null;
+    if (this.modals.open) this.modals.close();
+    this.screens.showPause(false);
+    this.hud.show(false);
+    this.hud.setPrompt(null);
+    this.hud.clearCaptions();
+    this.audio.setHelicopter(0, 0);
+    this.audio.setStatic(0);
+    this.state = 'paused';
+    this.intentionalUnlock = true;
+    this.input.unlock();
+    void this.freshMenu(() => this.screens.setFade(0, 1));
+  }
+
+  private writeCheckpoint(label: string): Checkpoint | null {
+    if (!this.mission || !this.expedition) return null;
     const pl = this.player;
     const cp: Checkpoint = {
       version: 1,
       expeditionId: this.expedition.id,
       seed: this.seed,
-      label: p.label,
+      label,
       clock: this.env.clock(),
       day: Math.floor(this.env.time / 1440) + 1,
       savedAt: new Date().toISOString(),
@@ -577,7 +619,7 @@ export class Game {
         mission: this.mission.snapshot(),
       },
     };
-    if (saveCheckpoint(cp)) this.hud.notify(`Progress saved · ${describeCheckpoint(cp)}`, 'info', 2500);
+    return saveCheckpoint(cp) ? cp : null;
   }
 
   /** Continue: the world and mission are freshly built; put the saved state back and play. */

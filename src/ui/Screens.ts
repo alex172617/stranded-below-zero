@@ -30,7 +30,11 @@ export class Screens {
   onWarmUp: () => void = () => {};
   onResume: () => void = () => {};
   onRestart: () => void = () => {};
-  onQuit: () => void = () => {};
+  /** Saves here and quits; returns why it could not save, or null once it has. */
+  onSaveQuit: () => string | null = () => null;
+  onQuitUnsaved: () => void = () => {};
+  /** The expedition's current save ("Day 2, 09:10 · Morning"), if any. */
+  lastSave: () => string | null = () => null;
   onSettingsChanged: (s: Settings, needsReload: boolean) => void = () => {};
   expeditions: () => Expedition[] = () => [];
   /** "Day 2, 09:10 · Morning" if the expedition has saved progress. */
@@ -107,9 +111,22 @@ export class Screens {
     if (!v) this.closePanel();
   }
 
-  showPause(v: boolean) {
+  showPause(v: boolean, blocked?: string) {
     clear(this.pause);
-    if (v) {
+    if (v && blocked) {
+      // Save and Quit could not save at this moment: say why, and offer the choices.
+      const last = this.lastSave();
+      this.pause.append(
+        h('div', { class: 'eyebrow', style: 'margin-bottom:18px' }, 'Cannot save right now'),
+        h('p', { class: 'note', style: 'width:300px;margin:0 0 14px' }, `${blocked} ${last ? `If you quit now, Continue picks up from your last save: ${last}.` : 'There is no save yet for this expedition, so quitting now loses this run.'}`),
+        h(
+          'nav',
+          { style: 'display:flex;flex-direction:column;gap:2px;width:300px' },
+          h('button', { class: 'btn', onclick: () => this.onResume() }, 'Keep playing'),
+          h('button', { class: 'btn', onclick: () => this.onQuitUnsaved() }, last ? 'Quit to last save' : 'Quit without saving'),
+        ),
+      );
+    } else if (v) {
       this.pause.append(
         h('div', { class: 'eyebrow', style: 'margin-bottom:18px' }, 'Paused'),
         h(
@@ -119,7 +136,13 @@ export class Screens {
           h('button', { class: 'btn', 'data-panel': 'howto', onclick: () => this.showHowTo() }, 'How to Play'),
           h('button', { class: 'btn', 'data-panel': 'settings', onclick: () => this.showSettings() }, 'Settings'),
           h('button', { class: 'btn', onclick: () => this.onRestart() }, 'Restart Expedition'),
-          h('button', { class: 'btn', onclick: () => this.onQuit() }, 'Abandon to Menu'),
+          h('button', {
+            class: 'btn',
+            onclick: () => {
+              const blocked = this.onSaveQuit();
+              if (blocked) this.showPause(true, blocked);
+            },
+          }, 'Save and Quit'),
         ),
       );
     }
@@ -206,7 +229,7 @@ export class Screens {
       problem,
       full ? h('p', { class: 'form-error' }, `You have ${HARD_LIMIT} expeditions, the most this browser keeps. Delete one from Replay Expedition to start another.`)
         : oldest ? h('p', { class: 'note' }, `You have ${count} expeditions. Consider deleting old ones in Replay Expedition (the one played longest ago is "${oldest.name}").`) : null,
-      h('p', { class: 'note' }, 'Each expedition gets its own landscape: the shape of the hills, where the forest grows, where animals and dead wood turn up, and small shifts in when the weather turns. The station, the trails, the supplies and the story are the same every time. Replay an expedition to try the same ground again and compare your decisions. Progress is saved automatically each morning and when a chapter begins, so you can stop and continue later. Names and saves stay only in this browser.'),
+      h('p', { class: 'note' }, 'Each expedition gets its own landscape: the shape of the hills, where the forest grows, where animals and dead wood turn up, and small shifts in when the weather turns. The station, the trails, the supplies and the story are the same every time. Replay an expedition to try the same ground again and compare your decisions. Progress is saved automatically each morning and when a chapter begins, and Save and Quit in the pause menu saves exactly where you are, so you can stop and continue later. Names and saves stay only in this browser.'),
       h('div', { style: 'display:flex;gap:10px;margin-top:22px' }, begin),
     );
     input.id = 'exp-name';
