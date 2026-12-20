@@ -54,7 +54,7 @@ export const DECISIONS = {
     title: 'When the storm arrived',
     principles: ['stay-put', 'winter-alerts', 'wind-chill'],
     choices: {
-      sheltered: 'Stayed in the cabin when the blizzard hit',
+      sheltered: 'Stayed in shelter when the blizzard hit',
       continued: 'Headed out into the blizzard',
     },
     evaluate(ctx, choice): Evaluation {
@@ -62,14 +62,14 @@ export const DECISIONS = {
         return {
           verdict: 'strong',
           summary: 'You stayed in shelter as visibility collapsed.',
-          rationale: `Snow and wind had cut visibility to a few dozen meters, and the wind chill was ${deg(ctx.windChillC)}. The relay tower could wait. The cabin had walls, a stove and supplies.`,
+          rationale: `Snow and wind had cut visibility to a few dozen meters, and the wind chill was ${deg(ctx.windChillC)}. Nothing could fly until it passed, and shelter kept you out of the wind.`,
           scores: { shelter: [3, 3], hazards: [1, 1] },
         };
       return {
         verdict: 'poor',
-        summary: 'You left the cabin while the blizzard was building.',
+        summary: 'You were out in the open while the blizzard was building.',
         rationale: `The wind chill was ${deg(ctx.windChillC)}${ctx.light !== 'day' ? ' and darkness was falling' : ''}. In wind-driven snow, trails and landmarks disappear quickly, and every minute outside drew heat away${ctx.wetness > 40 ? ' from clothing that was already damp' : ''}.`,
-        improvement: 'When a blizzard arrives and you have shelter, stay put and let it pass.',
+        improvement: 'Be back in shelter before a forecast blizzard arrives, then stay put and let it pass.',
         scores: { shelter: [0, 3], hazards: [0, 1] },
       };
     },
@@ -87,7 +87,7 @@ export const DECISIONS = {
         return {
           verdict: 'strong',
           summary: 'You stayed in shelter until the storm broke.',
-          rationale: 'No aircraft could fly in that storm, and the relay tower was across a river and up a ridge. Waiting kept your energy and body heat for the daylight push.',
+          rationale: 'No aircraft could fly in that storm, and the pickup was hours away in the morning. Waiting kept your energy and body heat for the walk out.',
           scores: { shelter: [3, 3] },
         };
       return {
@@ -471,7 +471,7 @@ export const DECISIONS = {
       if (choice === 'none')
         return {
           verdict: 'risky',
-          summary: 'The crew searched the meadow edge before spotting you.',
+          summary: 'The crew searched the clearing edge before spotting you.',
           rationale: `Against fresh snow and dark trees, a person under the tree line is hard to see from the air${ctx.snow > 0.1 ? ', especially in falling snow' : ''}.`,
           improvement: 'Signal actively: a flare, flashes of light, bright colors, or any signal repeated three times.',
           scores: { communication: [0, 2] },

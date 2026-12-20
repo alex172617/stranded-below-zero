@@ -611,7 +611,7 @@ export class Game {
     if (!this.mission || !this.expedition) return null;
     const pl = this.player;
     const cp: Checkpoint = {
-      version: 1,
+      version: 2,
       expeditionId: this.expedition.id,
       seed: this.seed,
       label,
@@ -1125,14 +1125,15 @@ export class Game {
     if (this.outcome.outcome === 'rescued') {
       // Helicopter lifts off from the pickup zone; camera pulls back over the forest.
       const H = this.heli.root;
-      const m = landmark('meadow');
+      // From inside the Landing Clearing, rising as the aircraft climbs out.
+      const m = landmark('lz');
       const gy = this.world.hf.height(H.position.x, H.position.z);
       const t = this.outroT;
       H.position.y = gy + 0.1 + Math.max(0, t - 1) * (2 + t * 1.2);
       H.rotation.y += dt * 0.08;
       this.heli.rotorSpeed = 1;
       this.windBoost = Math.max(this.windBoost, 1);
-      const camPos = new THREE.Vector3(m.x - 30 - t * 3, gy + 8 + t * 4.5, m.z + 34 + t * 2);
+      const camPos = new THREE.Vector3(m.x + 12 + t * 1.5, gy + 5 + t * 4.5, m.z + 16 + t * 1.2);
       this.camera.position.copy(camPos);
       this.camera.lookAt(H.position.x, H.position.y + 1.5, H.position.z);
       this.audio.setHelicopter(0.8, 0, 1);

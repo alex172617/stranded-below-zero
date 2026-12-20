@@ -1,25 +1,27 @@
 /**
- * The winter scenario, "Whiteout at Caribou Fork": five chapters from the drop
- * to extraction. Places items, registers interactions, watches the situation
- * every frame, feeds the Decision Engine and links consequences across
- * systems.
+ * The winter scenario, "Whiteout at Caribou Fork": three days from the drop to
+ * extraction. Places items, registers interactions, watches the situation every
+ * frame, feeds the Decision Engine and links consequences across systems.
  *
- *  1. The Drop         dropped off for three days: gear up, reach the cabin, light the stove
- *  2. The Warning      an emergency broadcast: the blizzard is early, the pickup is
- *                      cancelled, then the station's power and radio go dead; the night
- *  3. Cut Off          morning: find why the station has no power, search the nearby
- *                      buildings for fuel, restart the generator, try the radio
- *  4. The Last Signal  Relay Tower 3 is down: prepare, cross the river, repair it and
- *                      transmit; receive the rescue team's instructions
- *  5. Extraction       reach the landing zone, light a flare, hold on, board
+ *  Day 1 · Establish Survival     the helicopter drops you off; find Relay Tower 3
+ *                                 and learn what is broken (fuse, spark plug, fuel);
+ *                                 make camp at the cabin: fire, game hunted and cooked,
+ *                                 purified water; get through the first (clear) night
+ *  Day 2 · Restore Communications fetch the parts from the cabin, the Equipment Shed
+ *                                 and the Research Camp; repair the relay; send the
+ *                                 distress call; the weather holds the helicopter;
+ *                                 prepare for the blizzard of the second night
+ *  Day 3 · Escape                 the morning after: warm up, eat and drink; Dispatch
+ *                                 radios the extraction coordinates (the Landing
+ *                                 Clearing); walk there, light a flare, board
  *
- * One way home: survive, restore Relay Tower 3, send a distress call, and the
- * helicopter that dropped you off picks you up at Ridge Meadow (Rescued). The
- * cold, the river or carbon monoxide can end the expedition first (Lost).
+ * One way home: the helicopter that dropped you off picks you up at the Landing
+ * Clearing (Rescued). The cold, the river, wildlife or carbon monoxide can end the
+ * expedition first (Lost).
  *
- * There is always a valid route to completion: the fuse is in the cabin, both
- * river crossings are reachable, the tower panel state persists, and the
- * helicopter launches once the weather allows.
+ * There is always a valid route to completion: the fuse is in the cabin, the plugs
+ * in the shed, two cans of fuel at the camp, both river crossings are reachable,
+ * the tower panel state persists, and the helicopter launches once the storm passes.
  */
 import { settle } from '../world/Settle';
 import * as THREE from 'three';
@@ -39,7 +41,7 @@ import { newTowerState, buildTowerPanel, type TowerState } from '../ui/TowerPane
 import type { ObjectiveStep } from '../ui/Hud';
 import { addSnow } from '../rendering/Shared';
 import { Survival } from '../survival/Survival';
-import { GAME_MINUTES_PER_SECOND } from '../environment/Environment';
+import { GAME_MINUTES_PER_SECOND, STORM_BREAKS } from '../environment/Environment';
 import { Bushcraft } from './Bushcraft';
 import { Wildlife } from './Wildlife';
 import { Hunting, AMMO_FOUND } from './Hunting';
@@ -56,37 +58,43 @@ export interface GoalView {
   after: string;
 }
 
-export const CHAPTERS = ['The Drop', 'The Warning', 'Cut Off', 'The Last Signal', 'Extraction'];
+/** One chapter per day. */
+export const CHAPTERS = ['Establish Survival', 'Restore Communications', 'Escape'];
 
 export const OBJECTIVES: Record<string, string> = {
   cabin: 'Reached the ranger cabin',
-  fire: 'Lit the cabin stove',
-  broadcast: 'Heard the emergency broadcast',
-  night: 'Made it through the night',
-  generator: 'Restored station power',
-  contact: 'Heard Dispatch on the station radio',
-  map: 'Found the station map',
-  fuse: 'Found the replacement fuse',
   river: 'Crossed the river',
   tower: 'Reached Relay Tower 3',
+  inspect: 'Inspected Relay Tower 3 and found what was broken',
+  fire: 'Lit the cabin stove',
+  hunt: 'Hunted game (snare or rifle)',
+  dinner: 'Cooked and ate the game',
+  water: 'Collected and purified water',
+  night: 'Made it through the first night',
+  fuse: 'Found the replacement fuse',
+  plug: 'Found a spark plug',
+  fuel: 'Found a can of fuel',
   power: 'Restored tower power',
   transmit: 'Sent the distress call',
-  meadow: 'Reached Ridge Meadow',
+  blizzard: 'Made it through the blizzard',
+  coords: 'Received the extraction coordinates',
+  evac: 'Reached the evacuation zone',
   board: 'Boarded the rescue helicopter',
 };
 
 /** Objectives that belong to each ending's route (the report counts against these). */
-const BASE = ['cabin', 'fire', 'broadcast', 'night'];
 export const OBJECTIVE_PATHS: Record<string, string[]> = {
-  rescued: [...BASE, 'map', 'fuse', 'river', 'tower', 'power', 'transmit', 'meadow', 'board'],
+  rescued: Object.keys(OBJECTIVES),
 };
 
 type HeliPhase = 'none' | 'grounded' | 'inbound' | 'circling' | 'landing' | 'landed' | 'departing';
 
 /** Game hours one armload of firewood burns. */
 const LOAD_HOURS = 4;
-/** First light the morning after (minutes since the first midnight). */
+/** First light on day 2 (minutes since the first midnight). */
 const WAKE_TIME = 24 * 60 + 9 * 60 + 10;
+/** First light on day 3, after the blizzard: Dispatch calls with the extraction coordinates. */
+const EXTRACT_WAKE = WAKE_TIME + 24 * 60;
 
 export class Mission {
   chapter = 0;
@@ -120,9 +128,19 @@ export class Mission {
     exertRecorded: false,
     co35: false,
     co65: false,
+    /** The day-1 evening forecast has played on the cabin radio. */
     broadcastStarted: false,
-    contactTried: false,
     dlpTold: false,
+    /** Relay Tower 3's panel has been looked at (day 1: what is broken). */
+    inspected: false,
+    /** Game was cooked and eaten (day 1 dinner). */
+    ateGame: false,
+    /** Water was made safe: snow melted on a stove or fire, or treated with a tablet. */
+    waterMade: false,
+    /** Dispatch has radioed the extraction coordinates. */
+    coordsGiven: false,
+    /** Time (game minutes) the blizzard first caught you outside, for the weather decision. */
+    stormOutSince: -1,
     /** Field-guide topics already shown, comma separated. */
     guides: '',
   };
@@ -179,10 +197,10 @@ export class Mission {
   /** Safe altitudes along the inbound track (101 samples), and the orbit altitude over the meadow. */
   private inboundSafe: number[] | null = null;
   private orbitY: number | null = null;
-  /** Orbit height over the pickup zone: 45 m above it, or higher if trees or the tower on the circle need it. */
+  /** Orbit height over the pickup zone (the Landing Clearing): 45 m above it, or higher if trees on the circle need it. */
   private orbitAltitude(): number {
     if (this.orbitY === null) {
-      const m = landmark('meadow');
+      const m = landmark('lz');
       const gy = this.g.world.hf.height(m.x, m.z);
       this.orbitY = Math.max(gy + 45, this.g.world.airspace.ringCeiling(m.x, m.z, 40, HELI_CLEAR_RADIUS) + HELI_CLEAR_MARGIN);
     }
@@ -211,11 +229,6 @@ export class Mission {
     return null;
   }
 
-  /** Dispatch has been heard on the station radio. */
-  get contactMade() {
-    return this.flags.contactTried;
-  }
-
   constructor(private g: Game) {}
 
   /** Game time passed outside the frame loop (timed actions): the stove keeps burning. */
@@ -227,9 +240,23 @@ export class Mission {
 
   /** Records melting snow for water (first time only). */
   recordMelt(method: string) {
+    this.madeWater();
     if (this.flags.meltRecorded) return;
     this.flags.meltRecorded = true;
     this.g.decisions.record('water-from-snow', 'melted', { method });
+  }
+
+  /** Cooked game was eaten: the day-1 dinner. */
+  private ateGameMeal() {
+    this.flags.ateGame = true;
+    this.complete('hunt');
+    this.complete('dinner');
+  }
+
+  /** Safe water made (melted on a stove or fire, or treated): the day-1 water step. */
+  madeWater() {
+    this.flags.waterMade = true;
+    this.complete('water');
   }
 
   /** Strength of an unvented combustion source in the building `where`. */
@@ -304,8 +331,7 @@ export class Mission {
       place('firekit', 'lz-crate-d', { count: 3, offset: [-0.12, 0.1, 0.12] }),
       place('snare', 'shed-flare', { count: 3, offset: [-0.4, 0, 0.05] }),
       // Scarce on purpose: one ration in the cabin, the last two cans of fuel at the
-      // old camp (the station generator and the relay hut generator
-      // all want one), and a box of two plugs in the shed.
+      // old camp (the relay hut generator needs one), and a box of two plugs in the shed.
       place('fuel', 'camp-crate', { offset: [0.75, 0, 0.3], ground: true, rotY: 1.1 }),
       place('fuel', 'camp-table', { offset: [0.9, 0, -0.5], ground: true, rotY: 2.3 }),
       place('sparkplug', 'shed-battery', { offset: [-0.35, 0, 0.05], count: 2 }),
@@ -326,7 +352,7 @@ export class Mission {
     this.hunt = new Hunting(g, this);
     this.wild = new Wildlife(g, this);
     await this.wild.setup(this.bush);
-    this.station = new Station(g, this);
+    this.station = new Station(g);
     await this.station.setup();
   }
 
@@ -390,7 +416,7 @@ export class Mission {
     const I = g.interactions;
     I.add({
       id: 'cabin-radio', position: this.anchorPos('cabin-radio').add(new THREE.Vector3(0, 0.15, 0)), radius: 0.35, enabled: () => true,
-      prompt: () => (this.flags.radioTried ? 'Try the radio again' : 'Use the station radio'),
+      prompt: () => (this.flags.radioTried ? 'Listen to the station radio again' : 'Listen to the station radio'),
       action: () => this.useCabinRadio(),
     });
     I.add({
@@ -403,7 +429,7 @@ export class Mission {
           'Spare 30A fuse in the shelf box. Footbridge mid-span is rotten. Rope for a handline is in the equipment shed. The ford downstream means wading in winter.',
           'Firewood is stacked outside by the door. One armload keeps the stove going about four hours. The hatchet in the drop crate is for the dead spruce: plenty of standing dead along the trails.',
           'Snare wire is in the shed. Hare runs all through the black spruce this year. Moose in the river willows most mornings: give them room. Bears are denned up till spring.',
-          'Generator behind the cabin runs the light and the radio. Keep its tank topped up. Spare plugs in the shed; the last fuel is up at the survey camp.',
+          'Relay hut generator on the ridge takes the same plugs as ours: spares in the shed. The last fuel is up at the survey camp. The cabin radio runs on its own battery; it receives fine, but it only reaches Dispatch through Relay Three.',
         ], [['Signed', 'J. Okafor, station tech']], [{ label: 'Close', primary: true, action: () => g.resumeFromModal() }]);
         g.pauseForModal();
       },
@@ -458,7 +484,7 @@ export class Mission {
         g.modals.dialog('Field Notebook (frozen stiff)', [
           'Nov 30. Snow early this year. Footbridge planks soft mid-span; roped across with a handline from the anchor post on the west end.',
           'Dec 2. Waded the ford. Boots froze solid on the walk back. Not again without dry socks.',
-          'Dec 4. Closing camp for the season. Left a full can of fuel for the station generator. The Winter Trail west of camp is for summer crews only: days to the highway on foot.',
+          'Dec 4. Closing camp for the season. Left two full cans of fuel for the relay hut generator. The Winter Trail west of camp is for summer crews only: days to the highway on foot.',
         ], [], [{ label: 'Close', primary: true, action: () => g.resumeFromModal() }]);
         g.pauseForModal();
         this.discover('camp');
@@ -513,11 +539,11 @@ export class Mission {
     this.g.inventory.add('water', 1, 'start');
     this.g.inventory.add('food', 1, 'start');
     this.discover('lz');
-    this.say('Pilot', 'That clearing is you. The cabin is a short walk up the trail. Check in on the station radio.', 6000, 'radio', 2);
-    this.say('Pilot', 'Winter gear is in the crate. Put it on now, not when you are cold. Pickup is right here in three days. See you then.', 6500, 'radio', 9);
+    this.say('Pilot', 'That clearing is you. Relay Three is up on the east ridge, across the river: Dispatch lost it four days ago. Have a look at it while there is light.', 7000, 'radio', 2);
+    this.say('Pilot', 'Winter gear is in the crate: put it on now, not when you are cold. The ranger cabin is your base. Back for you right here in three days.', 7000, 'radio', 10);
     this.messageTimers.push(window.setTimeout(() => {
-      if (!this.flags.leftLz) this.thought(this.flags.crateChecked ? 'Follow the trail to the cabin before the weather turns.' : 'Gear up at the crate, then follow the trail to the cabin.', 4500);
-    }, 17000));
+      if (!this.flags.leftLz) this.thought(this.flags.crateChecked ? 'The tower first, while it is light. Then the cabin.' : 'Gear up at the crate first.', 4500);
+    }, 19000));
   }
 
   /** Queue a caption (and radio audio for radio lines). */
@@ -599,7 +625,6 @@ export class Mission {
       camp: this.bush.snapshotCamp(),
       bushFlags: { ...this.bush.flags },
       mag: this.hunt.mag,
-      station: this.station.snapshot(),
     };
   }
 
@@ -638,24 +663,27 @@ export class Mission {
     this.bush.restoreCamp(s.camp);
     Object.assign(this.bush.flags, s.bushFlags);
     this.hunt.mag = s.mag;
-    this.station.restore(s.station);
     const S = g.world.structures;
     if (this.flags.bridgeRigged && S.bridgeRope) S.bridgeRope.visible = true;
     if (this.flags.bridgeCollapsed) S.collapseBridge();
     if (this.tower.breaker && S.towerLight) S.towerLight.intensity = 30;
     // Story beats that were mid-way when the save was made are finished now.
     this.flushStory();
-    g.audio.setMusicMood(this.chapter === 1 || this.chapter === 2 ? 'tense' : this.chapter >= 3 ? 'resolve' : 'calm');
+    g.audio.setMusicMood(this.mood(this.chapter));
     this.refreshObjective();
+  }
+
+  /** Music: calm on day 1, tense on day 2, resolve on day 3. */
+  private mood(i: number) {
+    return i === 0 ? 'calm' : i === 1 ? 'tense' : 'resolve';
   }
 
   setChapter(i: number) {
     this.chapter = i;
     // A checkpoint when each chapter after the first begins (saved once the moment is calm).
     if (i >= 1) this.g.requestCheckpoint(CHAPTERS[i]);
-    this.g.bus.emit('chapter:changed', { index: i, title: CHAPTERS[i] });
-    this.g.audio.setMusicMood(i === 1 || i === 2 ? 'tense' : i >= 3 ? 'resolve' : 'calm');
-    if (i === 2) this.messageTimers.push(window.setTimeout(() => this.thought(this.station.power ? 'Morning. The station still has power, at least.' : 'Morning. Still no power: no light, no radio. The generator is behind the cabin.', 5000), 2500));
+    this.g.bus.emit('chapter:changed', { index: i, title: `Day ${i + 1} · ${CHAPTERS[i]}` });
+    this.g.audio.setMusicMood(this.mood(i));
     this.refreshObjective();
   }
 
@@ -675,127 +703,112 @@ export class Mission {
     const g = this.g;
     const inv = g.inventory;
     const s = g.survival;
+    const t = this.tower;
     let text = '';
     let hint = '';
     let why = '';
     let steps: ObjectiveStep[] = [];
-    const st = this.station;
     const step = (label: string, done: boolean, detail?: string): ObjectiveStep => ({ label, done, detail: done ? undefined : detail });
-    switch (this.chapter) {
-      case 0:
-        if (!this.completed.has('cabin') && !this.flags.leftLz && !(inv.wearing('parka') && inv.wearing('hat') && inv.handwear() !== 'bare')) {
-          text = 'Put on the winter gear from the supply crate';
-          hint = 'The crate is here in the landing clearing';
-          steps = [step('Parka', inv.wearing('parka')), step('Wool hat', inv.wearing('hat')), step('Gloves', inv.handwear() !== 'bare')];
-        } else if (!this.completed.has('cabin')) {
-          text = 'Follow the Station Trail to the ranger cabin';
-          hint = 'The packed trail with red-topped marker stakes, leaving the clearing to the northeast';
-        } else {
-          text = 'Get warm: light the cabin stove';
-          if (this.woodbox > 0 || inv.has('firewood')) hint = 'The wood stove is inside the cabin';
-          else steps = [step('Fetch firewood', false, '(the woodpile by the door)'), step('Light the wood stove', false)];
-        }
-        break;
-      case 1:
-        if (!this.completed.has('broadcast')) {
-          text = 'Listen to the emergency broadcast';
-          hint = 'The station radio is on the table inside';
-        } else {
-          // The same checks as the night itself (see overnight()).
-          const hours = this.hoursUntilMorning();
-          const fuelHours = this.stoveLit ? this.stoveFuel + (this.woodbox + inv.count('firewood')) * LOAD_HOURS : 0;
-          const enough = this.stoveLit && fuelHours >= hours;
-          text = this.flags.stormArrived || g.env.lightLevel() !== 'day' ? 'Wait out the blizzard: get ready for the night' : 'Get the cabin ready before the storm hits';
-          steps = [
-            step('Keep the stove burning', this.stoveLit, '(it has gone out: light it again)'),
-            step(`Firewood to last until morning: ${Math.floor(fuelHours)} of ${Math.ceil(hours)} h`, enough, `(${this.woodpile > 0 ? `${this.woodpile} armloads left on the woodpile by the door` : 'gather dead wood outside'})`),
-            step('Water', s.hydration >= 55 || inv.water.liters >= 0.5, '(melt snow on the stove)'),
-            step('Eat', s.energy >= 55, inv.has('food') ? '(ration bars in your pack)' : '(ration bars on the cabin shelf)'),
-            step('Dry clothes', s.wetness < 30, '(change into the dry base layers)'),
-            step('Sleep on the bunk until morning', false, this.restIsOvernight() ? '(the bunk just inside the door, on the right: walk up to it and press E)' : '(once it is dark: the bunk just inside the door, on the right, E)'),
-          ];
-        }
-        break;
-      case 2:
-        if (!st.power) {
-          text = 'Get the station power back on';
-          why = 'Without power the radio is dead, and the radio is how you tell anyone you are here.';
-          if (!st.gen.inspected) {
-            steps = [step('Check the generator', false, '(behind the cabin)')];
-          } else {
-            steps = [
-              step('Check the generator', true),
-              step('Dig the snow out of the intake', !st.gen.snow),
-              step('Fit a new spark plug', st.gen.plug, inv.has('sparkplug') ? '' : '(Equipment Shed, by the footbridge path)'),
-              step(inv.has('fuel') || st.gen.fuelled ? 'Refuel the generator' : 'Find fuel and refuel the generator', st.gen.fuelled, inv.has('fuel') ? '' : '(Abandoned Research Camp, up the Old Survey Path)'),
-              step('Pull-start the generator', false),
-            ];
-          }
-        } else {
-          text = 'Call for help on the station radio';
-          hint = 'The radio is on the table inside the cabin';
-        }
-        break;
-      case 3: {
-        if (this.completed.has('tower')) {
-          text = 'Repair the relay and send a distress call';
-          hint = !this.tower.fuse && !inv.has('fuse') ? 'You need the spare fuse from the ranger cabin shelf' : !this.tower.fuelled && !inv.has('fuel') ? 'The hut generator needs a can of fuel from the Research Camp' : 'The control panel is inside the equipment hut';
-          steps = [
-            step('Fit the spare fuse', this.tower.fuse),
-            step('Refuel the hut generator', this.tower.fuelled, inv.has('fuel') ? '' : '(a fuel can from the Research Camp)'),
-            step('Restore relay power', this.tower.breaker, '(hut generator, then the breaker)'),
-            step('Lock the emergency channel', this.tower.locked, this.flags.notesRead ? '(channel 4, from the station notes)' : '(the station notes in the cabin list it)'),
-            step('Send the distress call', this.tower.transmitted),
-          ];
-          break;
-        }
-        text = 'Get to Relay Tower 3 and call for rescue';
-        why = 'Dispatch cannot hear you: Relay Tower 3 is down. It is the only way to tell anyone you are here.';
-        steps = [
-          step('Topographic map', inv.has('map'), '(cabin table)'),
-          step('Spare fuse', inv.has('fuse') || this.tower.fuse, '(cabin shelf)'),
-          step('Fuel can for the relay hut generator', inv.has('fuel') || this.tower.fuelled, '(Abandoned Research Camp)'),
-          step('Food and firewood for a second night', s.energy >= 55 || inv.has('food') || inv.has('cooked-meat') || inv.has('cooked-hare'), '(the helicopter may not fly until morning)'),
-          step('Water for the climb', inv.water.liters >= 0.5),
-          step('Cross the river', this.completed.has('river'), '(damaged footbridge, or the ford downstream)'),
-          step('Climb to Relay Tower 3', false, '(east ridge)'),
-        ];
-        hint = this.completed.has('river') ? 'Climb the Ridge Switchbacks to the tower' : '';
-        break;
+    const bunk = (hut: boolean) =>
+      step(
+        'Sleep until morning',
+        false,
+        this.restIsOvernight()
+          ? `(the cabin bunk, just inside the door on the right: walk up to it and press E${hut ? '; or wait it out in the relay hut, by the control panel' : ''})`
+          : `(once it is dark: the cabin bunk, just inside the door on the right${hut ? ', or the relay hut' : ''}, E)`,
+      );
+    // The same checks as the night itself (see overnight()).
+    const nightPrep = (hut: boolean): ObjectiveStep[] => {
+      const hours = this.hoursUntilMorning();
+      const fuelHours = this.stoveLit ? this.stoveFuel + (this.woodbox + inv.count('firewood')) * LOAD_HOURS : 0;
+      return [
+        step('Keep the cabin stove burning', this.stoveLit, this.completed.has('fire') ? '(it has gone out: light it again)' : '(the wood stove inside the cabin)'),
+        step(`Firewood to last until morning: ${Math.floor(fuelHours)} of ${Math.ceil(hours)} h`, this.stoveLit && fuelHours >= hours, `(${this.woodpile > 0 ? `${this.woodpile} armloads left on the woodpile by the door` : 'fell a grey, barkless dead spruce with the hatchet'})`),
+        step('Eat', s.energy >= 55, inv.has('food') || inv.has('cooked-meat') || inv.has('cooked-hare') ? '(food in your pack)' : '(a ration bar on the cabin shelf, or game)'),
+        step('Water', s.hydration >= 55 || inv.water.liters >= 0.5, '(melt snow in the pot on the stove)'),
+        step('Dry clothes', s.wetness < 30, '(change into the dry base layers, or dry off by the stove)'),
+        bunk(hut),
+      ];
+    };
+    const findTower = () => {
+      text = 'Find Relay Tower 3 and see what is wrong';
+      why = this.chapter === 0 ? 'Dispatch lost the relay four days ago. Darkness comes before five.' : '';
+      steps = [
+        step('Cross the river', this.crossedSide === 'east', '(the footbridge is rotten mid-span: rope for a handline is in the Equipment Shed; or wade the ford downstream)'),
+        step('Climb to Relay Tower 3', this.completed.has('tower'), '(the east ridge, up the Ridge Switchbacks)'),
+        step('Inspect the relay control panel', false, '(inside the equipment hut at the foot of the tower)'),
+      ];
+      hint = this.crossedSide === 'east' ? '' : 'The Station Trail to the cabin, then the footbridge path past the Equipment Shed';
+    };
+    const gearOn = inv.wearing('parka') && inv.wearing('hat') && inv.handwear() !== 'bare';
+    if (this.chapter === 0 && !this.flags.leftLz && !gearOn) {
+      text = 'Put on the winter gear from the supply crate';
+      hint = 'The crate is here in the landing clearing';
+      steps = [step('Parka', inv.wearing('parka')), step('Wool hat', inv.wearing('hat')), step('Gloves', inv.handwear() !== 'bare')];
+    } else if (this.heli !== 'none' && this.heli !== 'grounded') {
+      // Extraction under way.
+      const reached = this.completed.has('evac');
+      if (!reached) {
+        text = 'Get to the Landing Clearing: the helicopter is coming';
+        hint = 'Where you were dropped off, southwest of the cabin along the Station Trail';
+      } else if (this.heli === 'inbound') {
+        text = 'Stay warm until the helicopter arrives';
+        hint = inv.has('flare') ? 'Keep a flare ready for when it is overhead' : 'Your flashlight can signal it (F, three flashes)';
+      } else {
+        text = this.heli === 'landed' ? 'Board the helicopter' : 'Signal the helicopter';
+        hint = this.heli === 'circling' ? (inv.has('flare') ? 'Light a flare from your hotbar, or flash your light three times (F)' : 'No flare: flash your light three times (F)') : '';
       }
-      case 4: {
-        const reached = this.completed.has('meadow');
-        if (this.heli === 'grounded' && this.heldOver) {
-          const hours = this.hoursUntilMorning();
-          const fuelHours = this.stoveLit ? this.stoveFuel + (this.woodbox + inv.count('firewood')) * LOAD_HOURS : 0;
-          text = 'Survive a second night: the helicopter flies at first light';
-          why = 'Rescue is coming, but nothing can fly through the front tonight.';
-          steps = [
-            step('Shelter for the night', false, '(the ranger cabin and its stove, or the unheated relay hut)'),
-            step(`Firewood for the cabin stove: ${Math.floor(fuelHours)} of ${Math.ceil(hours)} h`, fuelHours >= hours, this.woodpile > 0 ? `(${this.woodpile} armloads left on the woodpile)` : '(dead wood: fell a dead spruce with the hatchet)'),
-            step('Eat', s.energy >= 55, '(cook meat or hare, or a ration bar)'),
-            step('Water', s.hydration >= 55 || inv.water.liters >= 0.5, '(melt snow on a stove)'),
-            step('Dry clothes', s.wetness < 30),
-            step('Sleep until morning', false, this.restIsOvernight() ? '(the cabin bunk, just inside the door on the right, E; or wait it out in the relay hut, by the control panel)' : '(once it is dark: the cabin bunk, or the relay hut, E)'),
-          ];
-          hint = 'Then be at Ridge Meadow when the rotors come';
-        } else if (this.heli === 'grounded') {
-          text = g.env.grounded() ? 'Shelter until the storm clears' : 'Stay sheltered until daylight';
-          hint = 'The helicopter cannot fly yet. The equipment hut and the cabin are shelter';
-        } else if (!reached) {
-          text = 'Reach Ridge Meadow for pickup';
-          hint = 'About 160 m south along the Ridge Trail';
-        } else if (this.heli === 'inbound') {
-          text = 'Stay warm until the helicopter arrives';
-          hint = inv.has('flare') ? 'Keep a flare ready for when it is overhead' : 'Your flashlight can signal it (F, three flashes)';
-        } else {
-          text = this.heli === 'landed' ? 'Board the helicopter' : 'Signal the helicopter';
-          hint = this.heli === 'circling' ? (inv.has('flare') ? 'Light a flare from your hotbar, or flash your light three times (F)' : 'No flare: flash your light three times (F)') : '';
-        }
-        break;
-      }
+    } else if (this.flags.coordsGiven) {
+      text = 'Get to the evacuation zone: the Landing Clearing';
+      why = `The crew takes off at ${this.launchClock()}. Another storm is two days out: this is the window.`;
+      steps = [
+        step('Warm up after the night', s.warmth >= 50, '(the stove, or a fire)'),
+        step('Eat', s.energy >= 55, '(food in your pack, or cook game)'),
+        step('Water: at least half a litre', inv.water.liters >= 0.5, '(melt snow on a stove or fire)'),
+        step('Signal flare', inv.has('flare'), '(the shelf in the Equipment Shed)'),
+        step('Walk to the Landing Clearing', this.completed.has('evac'), '(where you were dropped off, southwest of the cabin)'),
+      ];
+    } else if (!this.flags.inspected) {
+      findTower();
+    } else if (this.chapter === 0 && !t.transmitted) {
+      text = 'Make camp at the ranger cabin';
+      why = 'The relay needs parts and daylight. Tonight: warmth, food, water.';
+      const fuelHours = this.stoveLit ? this.stoveFuel + (this.woodbox + inv.count('firewood')) * LOAD_HOURS : 0;
+      const hours = this.hoursUntilMorning();
+      steps = [
+        step('Light the cabin stove', this.completed.has('fire'), this.woodbox > 0 || inv.has('firewood') ? '(the wood stove inside the cabin)' : '(fetch firewood from the woodpile by the door)'),
+        step('Hunt: a hare from a snare, or game with the station rifle', this.completed.has('hunt'), '(snare wire in the Equipment Shed, set on a hare run; the rifle and cartridges are in the cabin)'),
+        step('Cook it and eat it', this.flags.ateGame, '(on the cabin stove, or a campfire)'),
+        step('Collect and purify water', this.flags.waterMade, '(melt snow in the pot on the stove, or treat river water with a tablet)'),
+        step(`Firewood to last until morning: ${Math.floor(fuelHours)} of ${Math.ceil(hours)} h`, this.stoveLit && fuelHours >= hours, `(${this.woodpile > 0 ? `${this.woodpile} armloads left on the woodpile by the door` : 'fell a grey, barkless dead spruce with the hatchet'})`),
+        bunk(false),
+      ];
+    } else if (!t.transmitted) {
+      text = 'Repair Relay Tower 3 and call for help';
+      why = this.flags.stormArrived ? 'Nobody can hear you until the relay is back.' : 'Nobody can hear you until the relay is back. The blizzard arrives tonight.';
+      steps = [
+        step('Spare 30A fuse', inv.has('fuse') || t.fuse, '(the shelf in the ranger cabin)'),
+        step('Spark plug', inv.has('sparkplug') || t.plug, '(Equipment Shed, by the footbridge path)'),
+        step('Can of fuel', inv.has('fuel') || t.fuelled, '(Abandoned Research Camp, up the Old Survey Path)'),
+        step('Get back to Relay Tower 3', t.fuse && t.plug && t.fuelled ? true : this.crossedSide === 'east' && this.inside.has('tower'), '(across the river, on the east ridge)'),
+        step('Repair the relay and restore power', t.breaker, '(the control panel in the equipment hut)'),
+        step('Send the distress call', false, this.flags.notesRead ? '(the emergency channel is 4, from the station notes)' : '(the station notes in the cabin list the emergency channel)'),
+      ];
+    } else {
+      // The call is out; the weather holds the helicopter until the storm has passed.
+      text = this.flags.stormArrived ? 'Wait out the blizzard' : 'Prepare for the blizzard tonight';
+      why = 'Nothing can fly until it passes. Dispatch will radio the extraction coordinates at first light.';
+      steps = nightPrep(true);
+      hint = 'The cabin stove, or the unheated relay hut';
     }
-    g.hud.setObjective(`Chapter ${this.chapter + 1} · ${CHAPTERS[this.chapter]}`, text, hint, steps, why);
+    g.hud.setObjective(`Day ${this.chapter + 1} · ${CHAPTERS[this.chapter]}`, text, hint, steps, why);
+  }
+
+  /** When the extraction flight takes off (clock text). */
+  private launchClock(): string {
+    if (this.launchAt === null) return 'first light';
+    const t = ((this.launchAt % 1440) + 1440) % 1440;
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   }
 
   /** Show a field-guide topic once per expedition. */
@@ -828,64 +841,51 @@ export class Mission {
     if (!has('water') && (s.hydration < 55 || (this.stoveLit && inv.water.liters < 0.5))) return show('water', 'Water', 'Drink before you are thirsty', ['Take the water bottle in hand (its number) and press the number again to drink.', 'Refill it by melting snow: the pot on the lit cabin stove (E), a campfire, or the camp stove outside.', 'River water needs a purification tablet. Eating snow costs body heat.']);
     if (!has('food') && s.energy < 55) return show('food', 'Food', 'Food is fuel for warmth', [food ? 'Take food in hand (its number on the hotbar) and press the number again to eat.' : 'There is a ration bar in the cabin.', 'When it runs out: set snare wire on a hare run, or hunt with the station rifle.', 'Cook all game through on the stove or a fire before eating.']);
     if (!has('warmth') && s.warmth < 45) return show('warmth', 'Body heat', 'Get warm before you get clumsy', ['Get out of the wind: the cabin, near the stove, or a campfire.', 'Wet clothes steal heat: change into dry layers, or dry off by the stove.', 'Hand warmers and the emergency blanket help on the move.']);
-    if (!has('sleep') && this.completed.has('broadcast') && g.env.lightLevel() !== 'day' && g.shelterName === 'cabin') return show('sleep', 'Night', 'Get through the night', ['Load the stove with enough wood for the night, then use the bunk (E) to sleep until first light.', 'Drink and eat first: cold burns through energy while you sleep.']);
+    if (!has('sleep') && g.env.lightLevel() !== 'day' && g.shelterName === 'cabin') return show('sleep', 'Night', 'Get through the night', ['Load the stove with enough wood for the night, then walk up to the bunk and press E to sleep until first light.', 'Drink and eat first: cold burns through energy while you sleep.']);
   }
 
   /** Where the current objective sends you, for the map (null when it is right here or undecided). */
   objectiveTarget(): { x: number; z: number; label: string } | null {
     const g = this.g;
     const inv = g.inventory;
-    const st = this.station;
+    const t = this.tower;
     const at = (id: string, label?: string) => {
       const l = landmark(id);
       return { x: l.x, z: l.z, label: label ?? l.name };
     };
-    switch (this.chapter) {
-      case 0:
-        if (!this.completed.has('cabin') && !this.flags.leftLz && !(inv.wearing('parka') && inv.wearing('hat') && inv.handwear() !== 'bare')) return at('lz', 'Supply crate');
-        return at('cabin');
-      case 1:
-        return at('cabin');
-      case 2:
-        if (!st.power && st.gen.inspected && !st.gen.plug && !inv.has('sparkplug')) return at('shed', 'Equipment Shed: spark plug');
-        if (!st.power && st.gen.inspected && !st.gen.fuelled && !inv.has('fuel')) return at('camp', 'Research Camp: fuel');
-        return at('cabin', st.power ? 'Ranger Cabin: radio' : 'Generator, behind the cabin');
-      case 3: {
-        if (this.completed.has('tower')) return at('tower');
-        if (!inv.has('map') && !this.completed.has('map')) return at('cabin', 'Ranger Cabin: map');
-        if (!inv.has('fuse') && !this.tower.fuse) return at('cabin', 'Ranger Cabin: spare fuse');
-        if (!inv.has('fuel') && !this.tower.fuelled) return at('camp', 'Research Camp: fuel');
-        return at('tower');
-      }
-      case 4: {
-        const zone = 'meadow';
-        if (this.heli === 'grounded') return this.completed.has('tower') && !this.heldOver ? at('tower', 'Relay hut: shelter') : at('cabin', 'Shelter: Ranger Cabin');
-        return at(zone, `${landmark(zone).name}: pickup`);
-      }
+    const gearOn = inv.wearing('parka') && inv.wearing('hat') && inv.handwear() !== 'bare';
+    if (this.chapter === 0 && !this.flags.leftLz && !gearOn) return at('lz', 'Supply crate');
+    if (this.flags.coordsGiven || (this.heli !== 'none' && this.heli !== 'grounded')) return at('lz', 'Landing Clearing: extraction');
+    if (!this.flags.inspected) return at('tower');
+    if (this.chapter === 0 && !t.transmitted) return at('cabin');
+    if (!t.transmitted) {
+      if (!inv.has('fuse') && !t.fuse) return at('cabin', 'Ranger Cabin: spare fuse');
+      if (!inv.has('sparkplug') && !t.plug) return at('shed', 'Equipment Shed: spark plug');
+      if (!inv.has('fuel') && !t.fuelled) return at('camp', 'Research Camp: fuel');
+      return at('tower');
     }
-    return null;
+    return at('cabin', 'Shelter: Ranger Cabin');
   }
 
   /** The whole road home, for the pause menu's Objective page. */
   goalView(): GoalView {
     const c = this.completed;
     const t = this.tower;
-    const st = this.station;
     const mark = (done: boolean, list: GoalStep[]) => (done ? 'done' : list.some((x) => x.state === 'now') ? 'todo' : 'now') as GoalStep['state'];
     const steps: GoalStep[] = [];
     const add = (label: string, done: boolean, detail?: string) => steps.push({ label, detail, state: mark(done, steps) });
-    add('Put on the winter gear and walk to the ranger cabin', c.has('cabin'));
-    add('Light the stove and answer the station radio', c.has('fire') && c.has('broadcast'));
-    add('Get through the first night of the blizzard', c.has('night'), 'firewood, water, food, dry clothes, then sleep');
-    add('Get the station generator running', st.power || c.has('generator'), 'clear the intake, fit a spark plug, bring fuel from the Research Camp');
-    add('Try to call for help on the station radio', c.has('contact') || this.flags.contactTried, 'Dispatch can be heard, but cannot hear you');
-    add('Bring the map, the spare fuse and a can of fuel', (this.g.inventory.has('map') || c.has('map')) && (this.g.inventory.has('fuse') || t.fuse) && (this.g.inventory.has('fuel') || t.fuelled));
-    add('Cross the river and climb to Relay Tower 3 on the east ridge', c.has('tower'));
-    add('Refuel the hut generator, fit the fuse and send the distress call', t.transmitted);
-    add('Survive until the helicopter can fly', this.heli !== 'none' && this.heli !== 'grounded');
-    add('Signal it at Ridge Meadow and climb aboard', c.has('board'));
+    const has = (id: string) => this.g.inventory.has(id);
+    add('Day 1: put on the winter gear from the crate', c.has('cabin') || this.flags.leftLz);
+    add('Day 1: find Relay Tower 3 and see what is broken', this.flags.inspected, 'across the river on the east ridge');
+    add('Day 1: make camp at the cabin', c.has('fire') && c.has('dinner') && c.has('water'), 'light the stove, hunt and cook game, collect and purify water');
+    add('Day 1: get through the first night', c.has('night'));
+    add('Day 2: bring the fuse, a spark plug and a can of fuel to the tower', (has('fuse') || t.fuse) && (has('sparkplug') || t.plug) && (has('fuel') || t.fuelled), 'the cabin shelf, the Equipment Shed, the Research Camp');
+    add('Day 2: repair the relay and send the distress call', t.transmitted);
+    add('Day 2: prepare for the blizzard and get through the night', c.has('blizzard'));
+    add('Day 3: hear the extraction coordinates', this.flags.coordsGiven);
+    add('Day 3: walk to the Landing Clearing, signal the helicopter, board', c.has('board'), 'a flare from the Equipment Shed');
     return {
-      lead: 'Get home alive. A blizzard has cut you off at a remote station: your pickup is cancelled, the power is out, and nobody can hear you. Survive the storm, restore Relay Tower 3 to call for rescue, and be ready when the helicopter comes.',
+      lead: 'Get home alive. You were flown in to find out why Relay Tower 3 went silent. A blizzard is coming, nobody can hear you, and the helicopter can only come for you once you call it and the storm has passed.',
       steps,
       after: 'Every choice you make (clothing, fire, water, food, the risks you take) is recorded. The survival assessment at the end scores how well you prepared and what to do differently.',
     };
@@ -1016,10 +1016,11 @@ export class Mission {
       this.refreshObjective();
     }
     if (item === 'map') {
-      this.complete('map');
       this.thought('A printed map. It will not show where I am, but the trails and landmarks are here. M to read it.', 5500);
     }
     if (item === 'fuse') this.complete('fuse');
+    if (item === 'sparkplug') this.complete('plug');
+    if (item === 'fuel') this.complete('fuel');
     if (item === 'compass') this.g.hud.notify('Press G to raise the compass');
     if (item === 'flashlight') this.g.hud.notify('Press F to toggle the flashlight');
     if (item === 'parka') this.thought('Much better. The shell sheds the snow, too.', 3000);
@@ -1038,67 +1039,30 @@ export class Mission {
       this.startBroadcast();
       return;
     }
-    if (!this.completed.has('broadcast')) return;
-    if (!this.station.power) {
-      this.thought('Dead. No power to the station. The generator is out back, behind the cabin.', 4000);
-      return;
-    }
-    if (!this.flags.contactTried) {
-      this.contactAttempt();
-      return;
-    }
     g.audio.setStatic(0.6);
     this.messageTimers.push(window.setTimeout(() => g.audio.setStatic(0), 1500));
-    this.thought(this.tower.transmitted ? 'Dispatch has my call. Now get to the pickup.' : 'Only static. They still cannot hear me: the relay is down.', 3500);
+    if (this.flags.coordsGiven) {
+      this.say('Dispatch', `Caribou Fork, Dispatch. Extraction is the Landing Clearing, where you were dropped off. Wheels up at ${this.launchClock()}. Have your flare ready.`, 6500, 'radio', 0.3);
+      return;
+    }
+    this.thought(this.tower.transmitted ? 'Dispatch has my call. They will radio the coordinates at first light.' : 'Only static on the relay channel. Nobody can hear me until Relay Three is back up.', 4000);
   }
 
-  /** Chapter 2: the emergency broadcast, the cancelled pickup, then the station goes dark. */
+  /** Day 1 evening: the forecast and Dispatch on the cabin radio (it receives; it cannot reach anyone without the relay). */
   startBroadcast() {
     const g = this.g;
     if (this.flags.broadcastStarted) return;
     this.flags.broadcastStarted = true;
     this.flags.radioTried = true;
-    if (this.chapter < 1) this.setChapter(1);
     g.audio.setStatic(0.8);
     const lines = [
-      ['Weather Radio', '...emergency broadcast. The National Weather Service has issued a Blizzard Warning for the Caribou Fork area, in effect now until early tomorrow morning...', 6000],
-      ['Weather Radio', '...the storm is arriving hours earlier than forecast. Whiteout conditions and dangerous wind chills. Do not travel...', 5500],
-      ['Dispatch', 'Caribou Fork, Dispatch. All aircraft are grounded. Your pickup is cancelled until further notice. Shelter in place and check in on the hour, starting at...', 6500],
+      ['Weather Radio', '...the National Weather Service has issued a Winter Storm Watch for the Caribou Fork area, from tomorrow afternoon through Thursday morning...', 6000],
+      ['Weather Radio', '...blizzard conditions likely tomorrow night, with whiteouts and dangerous wind chills. A second, stronger system follows this weekend...', 6000],
+      ['Dispatch', 'All stations, Dispatch. Relay Three is still down: we cannot hear field stations east of the river. Aircraft will be grounded while the storms go through.', 7000],
     ] as const;
-    lines.forEach(([sp, t, ms], i) => this.say(sp, t, ms, 'radio', [0, 6.2, 12][i]));
-    this.messageTimers.push(window.setTimeout(() => {
-      // Communications go dark: the station loses power mid-call.
-      g.audio.setStatic(0);
-      this.station.setPower(false);
-      g.hud.notify('The radio and the light go dead', 'alert', 5000);
-      this.complete('broadcast');
-      this.refreshObjective();
-    }, 18000));
-    this.say('You', 'Power is gone. The radio too. Whatever happens tonight, I am on my own until this blows over.', 5500, 'thought', 20);
-  }
-
-  /** Chapter 3: with power back, try to reach Dispatch. They can be heard, but cannot hear you. */
-  private contactAttempt() {
-    const g = this.g;
-    this.flags.contactTried = true;
-    g.audio.setStatic(0.7);
-    this.say('You', 'Dispatch, Dispatch, this is Caribou Fork station. Do you copy?', 4000, 'thought', 0);
-    this.say('Dispatch', '...all stations, Dispatch. Relay Three is still down. We cannot hear field stations east of the river...', 6000, 'radio', 4.5);
-    this.say('Dispatch', '...Caribou Fork, if you can hear this: we cannot hear you. Your traffic goes through Relay Three. Until it is back up, we have no way of knowing you need help...', 8500, 'radio', 11);
-    this.messageTimers.push(window.setTimeout(() => {
-      g.audio.setStatic(0);
-      this.complete('contact');
-      if (this.chapter < 3) this.setChapter(3);
-      else this.refreshObjective();
-    }, 19000));
-    this.say('You', 'Then I fix Relay Three and call them myself. The tower is up on the east ridge, across the river.', 6500, 'thought', 20.5);
-  }
-
-  /** The generator is running again. */
-  onPowerRestored() {
-    this.complete('generator');
-    this.thought('Lights. That means the radio has power too.', 3500);
-    this.refreshObjective();
+    lines.forEach(([sp, t, ms], i) => this.say(sp, t, ms, 'radio', [0, 6.4, 12.8][i]));
+    this.messageTimers.push(window.setTimeout(() => g.audio.setStatic(0), 20000));
+    this.say('You', 'Three days was the plan. Nobody flies into that, and nobody can hear me. Fix the relay tomorrow, before the storm.', 6000, 'thought', 21);
   }
 
   /* ---------------------------------------------------------------- Stove */
@@ -1129,7 +1093,7 @@ export class Mission {
       g.hud.notify(`Stove lit · about ${Math.round(this.stoveFuel)} h of fuel`);
       this.complete('fire');
       this.refreshObjective();
-      if (!this.flags.broadcastStarted) this.messageTimers.push(window.setTimeout(() => this.startBroadcast(), 2500));
+      if (!this.flags.broadcastStarted && this.chapter === 0) this.messageTimers.push(window.setTimeout(() => this.startBroadcast(), 2500));
       return;
     }
     if (inv.has('firewood')) {
@@ -1222,14 +1186,18 @@ export class Mission {
 
   /** Finish story beats that were mid-way when time skips (their timers are cancelled). */
   flushStory() {
-    if (this.flags.broadcastStarted && !this.completed.has('broadcast')) {
-      this.station.setPower(false);
-      this.complete('broadcast');
-    }
-    if (this.flags.contactTried && !this.completed.has('contact')) {
-      this.complete('contact');
-      if (this.chapter < 3) this.setChapter(3);
-    }
+    if (this.flags.broadcastStarted) this.g.audio.setStatic(0);
+  }
+
+  /** Which day it is (0, 1, 2) at a game time: a new day starts an hour before first light. */
+  private dayAt(time: number): number {
+    return time >= EXTRACT_WAKE - 60 ? 2 : time >= WAKE_TIME - 60 ? 1 : 0;
+  }
+
+  /** The night that ended at first light `wake` is behind you. */
+  private completeNight(wake: number) {
+    if (wake === WAKE_TIME) this.complete('night');
+    else if (wake === EXTRACT_WAKE) this.complete('blizzard');
   }
 
   /** Sleep through to first light; the outcome depends on how the shelter was prepared. */
@@ -1240,7 +1208,7 @@ export class Mission {
     const s = g.survival;
     const hours = this.hoursUntilMorning();
     const minutes = Math.round(hours * 60);
-    // Carry-in firewood is loaded before sleeping (the dialog tells you to; be generous).
+    // Carry-in firewood is loaded before sleeping (be generous).
     if (where === 'cabin' && this.stoveLit) while (inv.has('firewood')) {
       inv.remove('firewood', 1, 'used');
       this.stoveFuel += LOAD_HOURS;
@@ -1284,19 +1252,20 @@ export class Mission {
       this.cabinHeat = this.stoveLit ? 1 : 0.2;
       env.skip(minutes);
       this.flags.slept = true;
+      const wake = this.nextWake;
       this.nextWake += 24 * 60;
-      const heldNight = this.heldOver;
-      this.heldOver = false;
-      // The crew takes off in the morning twilight, about 20 minutes after you wake.
-      if (heldNight) this.launchAt = env.time + 20;
-      this.complete('night');
-      if (!this.flags.nightDecided) {
-        this.flags.nightDecided = true;
-        g.decisions.record('stay-or-go', 'waited');
-      }
-      if (!this.flags.weatherDecided) {
-        this.flags.weatherDecided = true;
-        g.decisions.record('weather-response', 'sheltered');
+      this.completeNight(wake);
+      if (wake === EXTRACT_WAKE) {
+        if (!this.flags.nightDecided) {
+          this.flags.nightDecided = true;
+          g.decisions.record('stay-or-go', 'waited');
+        }
+        // Slept through the blizzard in shelter (it may have arrived after you lay down).
+        if (!this.flags.weatherDecided) {
+          this.flags.weatherDecided = true;
+          this.flags.stormArrived = true;
+          g.decisions.record('weather-response', 'sheltered');
+        }
       }
       const rec = g.decisions.record('overnight-prep', 'rested', { fuelShare, dry, fed, watered, blanket, where });
       const notes: string[] = [];
@@ -1304,13 +1273,15 @@ export class Mission {
       notes.push(`Woke at ${env.clock()} with body heat ${Math.round(warmthEnd)}.`);
       g.decisions.link(rec.id, notes.join(' '), 'delayed');
       g.bus.emit('player:rested', { minutes, where });
-      if (this.chapter < 2) this.setChapter(2);
+      const day = this.dayAt(env.time);
+      if (day > this.chapter) this.setChapter(day);
       else this.refreshObjective();
       g.requestCheckpoint('Morning');
       g.screens.setFade(0, 2.0);
       g.resumeFromModal();
-      if (heldNight) this.say('You', warmthEnd > 60 ? 'Morning. Clear and still. They can fly today.' : 'I made it through. Barely. The sky is clear: they can fly.', 4500, 'thought', 1.5);
-      else this.say('You', warmthEnd > 60 ? 'The wind has dropped. The storm has passed.' : 'I barely slept. So cold. The storm has passed, at least.', 4500, 'thought', 1.5);
+      if (wake === EXTRACT_WAKE) this.say('You', warmthEnd > 60 ? 'The wind has dropped. Everything is buried, but the storm has passed.' : 'I made it through. Barely. The storm has passed.', 4500, 'thought', 1.5);
+      else if (wake === WAKE_TIME) this.say('You', warmthEnd > 60 ? 'Clear and still. Today the relay, before the storm.' : 'I barely slept. So cold. Today the relay, before the storm.', 4500, 'thought', 1.5);
+      else this.say('You', 'Morning.', 2500, 'thought', 1.5);
     }, 1300);
   }
 
@@ -1323,7 +1294,10 @@ export class Mission {
       inv.water.treated = treat;
       this.warmWater = 0;
       this.refilledOnce = true;
-      if (treat) inv.remove('tablets', 1, 'used');
+      if (treat) {
+        inv.remove('tablets', 1, 'used');
+        this.madeWater();
+      }
       g.audio.splash(false);
       g.hud.notify(treat ? 'Bottle filled and treated' : 'Bottle filled with untreated river water');
       g.resumeFromModal();
@@ -1412,6 +1386,7 @@ export class Mission {
         if (!inv.has('tablets')) return null;
         inv.remove('tablets', 1, 'used');
         inv.water.treated = true;
+        if (inv.water.liters > 0) this.madeWater();
         return 'Water treated.';
       case 'food':
         g.hands?.play('eat');
@@ -1448,6 +1423,7 @@ export class Mission {
       case 'cooked-meat':
         g.hands?.play('eat');
         inv.remove('cooked-meat', 1, 'consumed');
+        this.ateGameMeal();
         s.energy = Math.min(100, s.energy + 50);
         s.warmth = Math.min(100, s.warmth + 4);
         return 'You eat the roast meat, hot and cooked through. Your body will turn it into heat for hours.';
@@ -1460,6 +1436,7 @@ export class Mission {
       case 'cooked-hare':
         g.hands?.play('eat');
         inv.remove('cooked-hare', 1, 'consumed');
+        this.ateGameMeal();
         s.energy = Math.min(100, s.energy + 45);
         s.warmth = Math.min(100, s.warmth + 3);
         return 'You eat the hot hare meat. A real meal: your body will turn it into heat.';
@@ -1520,10 +1497,7 @@ export class Mission {
         this.flags.coRecorded = true;
         g.decisions.record('carbon-monoxide', 'outdoors');
       }
-      if (!this.flags.meltRecorded) {
-        this.flags.meltRecorded = true;
-        g.decisions.record('water-from-snow', 'melted', { method: 'camp stove' });
-      }
+      this.recordMelt('camp stove');
       g.screens.setFade(0, 0.8);
       g.resumeFromModal();
       g.hud.notify(`Melted a liter of snow outside · ${g.env.clock()}`);
@@ -1537,10 +1511,7 @@ export class Mission {
     g.inventory.water.liters = 1;
     g.inventory.water.treated = true;
     this.warmWater = 1;
-    if (!this.flags.meltRecorded) {
-      this.flags.meltRecorded = true;
-      g.decisions.record('water-from-snow', 'melted', { method: 'camp stove' });
-    }
+    this.recordMelt('camp stove');
     g.hud.notify('Bottle refilled with melted snow');
   }
 
@@ -1564,9 +1535,9 @@ export class Mission {
     if (this.heli === 'circling' && this.atZone() && this.flashTimes.length >= 6 && !this.signalled) this.signal('flashlight');
   }
 
-  /** At the pickup zone (Ridge Meadow). */
+  /** At the evacuation zone (the Landing Clearing). */
   private atZone() {
-    const m = landmark('meadow');
+    const m = landmark('lz');
     const p = this.g.player.position;
     return Math.hypot(p.x - m.x, p.z - m.z) < m.triggerRadius + 8;
   }
@@ -1574,10 +1545,22 @@ export class Mission {
   private openTowerPanel() {
     const g = this.g;
     g.pauseForModal();
+    if (!this.flags.inspected) {
+      // The first look: what is broken, and where the parts are.
+      this.flags.inspected = true;
+      this.complete('tower');
+      this.complete('inspect');
+      if (!this.tower.transmitted && this.chapter === 0)
+        this.messageTimers.push(window.setTimeout(() => this.thought('Fuse blown, plug cracked, tank dry. Spare fuse on the cabin shelf, plugs in the shed, fuel at the old camp. Not today: it will be dark by five. Camp first.', 8000), 600));
+    }
     const el = buildTowerPanel(this.tower, {
       hasFuse: () => g.inventory.has('fuse'),
       useFuse: () => {
         g.inventory.remove('fuse', 1, 'used');
+      },
+      hasPlug: () => g.inventory.has('sparkplug'),
+      usePlug: () => {
+        g.inventory.remove('sparkplug', 1, 'used');
       },
       hasFuel: () => g.inventory.has('fuel'),
       useFuel: () => {
@@ -1613,7 +1596,6 @@ export class Mission {
   private transmit(m: { location: string; injured: boolean; cold: boolean; need: string; conditionAccurate: boolean }) {
     const g = this.g;
     this.complete('transmit');
-    const airborne = this.heli !== 'none' && this.heli !== 'grounded';
     g.bus.emit('tower:transmitted', { message: { location: m.location, need: m.need } });
     const rec = g.decisions.record('distress-message', 'sent', { location: m.location, conditionAccurate: m.conditionAccurate, need: m.need });
     let eta = 75;
@@ -1623,31 +1605,37 @@ export class Mission {
     this.heliT = 0;
     if (eta > 75) g.decisions.link(rec.id, `Dispatch needed extra time to confirm your position and request: helicopter ETA +${eta - 75} s.`, 'immediate');
     this.say('Dispatch', 'Relay Three, Dispatch. We copy you. Stand by...', 4500, 'radio', 1.5);
-    if (airborne) {
-      this.heli = 'inbound';
-      this.heliETA = 40;
-      this.heliT = this.heliETA * 0.55;
-      this.say('Pilot', 'Copy, Dispatch. Turning for Ridge Meadow now.', 4500, 'radio', 6.5);
-    } else {
-      // A second front is closing the pass: nobody flies until first light tomorrow.
-      // The night has to be survived again (the hut has no heat; the cabin is a long walk back).
-      this.heli = 'grounded';
-      this.heldOver = true;
-      if (g.env.time >= this.nextWake - 30) this.nextWake += 24 * 60;
-      this.say('Dispatch', 'We copy your position and your condition. But a second front is closing the pass, and nothing can fly through it. The crew launches at first light tomorrow.', 8000, 'radio', 6.5);
-      this.say('Dispatch', 'Get into shelter, keep warm and eat what you have. Be at Ridge Meadow in the morning, with a flare. Dispatch out.', 7000, 'radio', 15.5);
-      g.decisions.link(rec.id, 'Weather over the pass held the helicopter until the next morning: you had to get through a second night.', 'immediate');
-    }
-    this.setChapter(4);
-    g.bus.emit('heli:inbound', {});
+    this.heli = 'grounded';
+    this.heldOver = true;
+    if (g.env.time < STORM_BREAKS) {
+      // The storm is between the base and you: nothing flies until it has passed.
+      this.say('Dispatch', 'We copy your position and your condition. The front is already over the pass, and nothing can fly through it. Blizzard Warning tonight.', 8000, 'radio', 6.5);
+      this.say('Dispatch', 'There is a window tomorrow morning, after it passes and before the next system. Get into shelter and get ready for the night. We will radio extraction coordinates at first light. Dispatch out.', 8500, 'radio', 15.5);
+      g.decisions.link(rec.id, 'The blizzard held the helicopter until the morning after: you had to get through the storm first.', 'immediate');
+    } else this.say('Dispatch', 'We copy your position and your condition. Stand by for extraction coordinates.', 5500, 'radio', 6.5);
+    this.refreshObjective();
+  }
+
+  /** Dispatch radios where and when the helicopter will pick you up (the morning after the blizzard). */
+  private giveCoordinates() {
+    const g = this.g;
+    this.flags.coordsGiven = true;
+    this.heldOver = false;
+    this.launchAt = g.env.time + 25;
+    this.complete('coords');
+    g.audio.setStatic(0.6);
+    this.messageTimers.push(window.setTimeout(() => g.audio.setStatic(0), 1500));
+    this.say('Dispatch', 'Caribou Fork, Dispatch. The storm has cleared the pass. Extraction coordinates follow.', 5500, 'radio', 0.5);
+    this.say('Dispatch', `Pickup is the Landing Clearing, where you were dropped off: southwest of the ranger cabin on the Station Trail. Wheels up at ${this.launchClock()}. Be there with a flare. Dispatch out.`, 9500, 'radio', 6.5);
+    this.refreshObjective();
   }
 
   private launchHeli(located = true) {
     this.heli = 'inbound';
     this.heliT = 0;
-    const where = located ? 'Rescue is launching: the same crew that dropped you off. Your landing zone is Ridge Meadow, about 160 meters south along the ridge trail.' : 'We could not confirm your position. Use Ridge Meadow on the east ridge if you can reach it. We will search there first.';
-    this.say('Dispatch', where, 7000, 'radio', 6.5);
-    this.say('Dispatch', 'Wait at the edge of the meadow, out of the wind. When you hear rotors, light your flare. Stay clear until the aircraft is down. Dispatch out.', 7000, 'radio', 14);
+    const where = located ? 'The aircraft is airborne: the same crew that dropped you off, inbound to the Landing Clearing.' : 'The aircraft is airborne. We could not confirm your position: it will search the Landing Clearing first.';
+    this.say('Dispatch', where, 6500, 'radio', 0.5);
+    this.say('Dispatch', 'Wait at the edge of the clearing, out of the wind. When you hear rotors, light your flare. Stay clear until the aircraft is down. Dispatch out.', 7000, 'radio', 8);
     this.refreshObjective();
   }
 
@@ -1669,7 +1657,7 @@ export class Mission {
     this.ending = true;
     this.complete('board');
     const clock = this.g.env.clock();
-    this.g.endMission('rescued', `You waited out the blizzard, repaired the relay, called for help and were picked up from Ridge Meadow at ${clock} by the crew that dropped you off.`);
+    this.g.endMission('rescued', `You made camp, repaired Relay Tower 3, called for help, rode out the blizzard and were picked up from the Landing Clearing at ${clock} on the third day by the crew that dropped you off.`);
   }
 
   /* -------------------------------------------------------- Per-frame logic */
@@ -1695,8 +1683,15 @@ export class Mission {
       this.objTimer = 1;
       this.refreshObjective();
     }
-    // Chapter 3 begins with the morning, even without sleeping.
-    if (this.chapter === 1 && this.completed.has('broadcast') && env.time >= WAKE_TIME && env.lightLevel() !== 'dark') this.setChapter(2);
+    // A new day begins with the morning, even without sleeping.
+    if (env.time > this.nextWake + 30) {
+      this.completeNight(this.nextWake);
+      this.nextWake += 24 * 60;
+    }
+    const day = this.dayAt(env.time);
+    if (day > this.chapter && env.time >= (day === 2 ? EXTRACT_WAKE : WAKE_TIME)) this.setChapter(day);
+    // Game in the pack (a hare from a snare, meat from a carcass) is the day-1 hunt.
+    if (!this.completed.has('hunt') && (inv.has('meat') || inv.has('hare') || inv.has('cooked-meat') || inv.has('cooked-hare'))) this.complete('hunt');
 
     // Carbon monoxide symptoms (simulated)
     if (s.co > 35 && !this.flags.co35) {
@@ -1726,47 +1721,42 @@ export class Mission {
       }
     }
 
-    // Storm arrival
+    // Storm arrival (the second afternoon). Shelter is the cabin or the relay hut.
     const blizzard = env.w.snow > 0.8 && env.w.wind > 1.0;
     const cabin = landmark('cabin');
     const dCabin = Math.hypot(p.x - cabin.x, p.z - cabin.z);
+    const hut = landmark('tower');
+    const dHut = Math.hypot(p.x - hut.x, p.z - hut.z);
+    const nearShelter = g.sheltered || dCabin < cabin.triggerRadius + 4 || dHut < hut.triggerRadius;
     if (blizzard && !this.flags.stormArrived) {
       this.flags.stormArrived = true;
       const ex = env.exposure();
       g.hud.notify(`Blizzard: visibility under a quarter mile · wind chill ${Math.round(ex.windChillC)} °C`, 'alert', 7000);
-      if (this.flags.cabinVisited) {
-        if (!this.flags.broadcastStarted) this.startBroadcast();
-        if (dCabin < cabin.triggerRadius + 4) {
+      this.refreshObjective();
+    }
+    if (this.flags.stormArrived && blizzard && !this.flags.weatherDecided) {
+      if (nearShelter) {
+        this.flags.stormOutSince = -1;
+        // Recorded as sheltering once you are still in shelter a while into the storm (or on sleeping through it).
+        if (g.sheltered && env.lightLevel() === 'dark') {
           this.flags.weatherDecided = true;
           g.decisions.record('weather-response', 'sheltered');
-        } else this.flags.stormPending = true;
-      } else this.flags.stormPending = true;
-    }
-    if (this.flags.stormPending && !this.flags.weatherDecided && blizzard) {
-      if (dCabin < cabin.triggerRadius) {
-        this.flags.weatherDecided = true;
-        this.flags.stormPending = false;
-        g.decisions.record('weather-response', 'sheltered');
-      } else if (this.flags.cabinVisited && dCabin > cabin.triggerRadius + 14) {
-        this.flags.weatherDecided = true;
-        this.flags.stormPending = false;
-        const rec = g.decisions.record('weather-response', 'continued');
-        g.decisions.causes.set('cold', rec.id);
+        }
+      } else {
+        if (this.flags.stormOutSince < 0) this.flags.stormOutSince = env.time;
+        // About ten game minutes out in it, away from both shelters.
+        if (env.time - this.flags.stormOutSince > 10) {
+          this.flags.weatherDecided = true;
+          const rec = g.decisions.record('weather-response', 'continued');
+          g.decisions.causes.set('cold', rec.id);
+        }
       }
-    } else if (this.flags.stormArrived && !this.flags.weatherDecided && blizzard && this.flags.cabinVisited && dCabin > cabin.triggerRadius + 14) {
-      this.flags.weatherDecided = true;
-      const rec = g.decisions.record('weather-response', 'continued');
+    }
+    // Moving through the blizzard in the dark instead of sheltering
+    if (!this.flags.nightDecided && blizzard && env.lightLevel() === 'dark' && !nearShelter && dCabin > cabin.triggerRadius + 30 && dHut > hut.triggerRadius + 20) {
+      this.flags.nightDecided = true;
+      const rec = g.decisions.record('stay-or-go', 'travelled');
       g.decisions.causes.set('cold', rec.id);
-    }
-    // Moving at night through the blizzard instead of sheltering
-    if (!this.flags.slept && !this.flags.nightDecided && this.flags.cabinVisited && (blizzard || env.lightLevel() === 'dark') && env.time < WAKE_TIME - 60) {
-      const hut = landmark('tower');
-      const atHut = Math.hypot(p.x - hut.x, p.z - hut.z) < hut.triggerRadius;
-      if (dCabin > cabin.triggerRadius + 30 && !atHut) {
-        this.flags.nightDecided = true;
-        const rec = g.decisions.record('stay-or-go', 'travelled');
-        g.decisions.causes.set('cold', rec.id);
-      }
     }
 
     // River current and water state
@@ -1883,7 +1873,6 @@ export class Mission {
       const choice = inv.has('flashlight') ? (inv.has('battery') || inv.flashlightCharge > 70 ? 'prepared' : 'light-only') : 'no-light';
       g.decisions.record('darkness-prep', choice, { charge: inv.flashlightCharge });
       this.thought(`Getting dark already, and it is only ${env.clock()}.`, 3500);
-      if (this.flags.cabinVisited && !this.flags.broadcastStarted) this.startBroadcast();
     }
 
     // River refill interactable follows the player near water
@@ -1899,10 +1888,10 @@ export class Mission {
       else refill.position.set(0, -999, 0);
     }
 
-    // Helicopter sequence
-    if (this.heli === 'grounded' && !this.heldOver && !env.grounded() && (this.launchAt !== null ? env.time >= this.launchAt : env.lightLevel() === 'day')) {
+    // Helicopter sequence: coordinates once the storm has passed and it is light, then the launch.
+    if (this.heli === 'grounded' && this.heldOver && !this.flags.coordsGiven && env.time >= EXTRACT_WAKE - 5 && !env.grounded() && g.state === 'playing') this.giveCoordinates();
+    if (this.heli === 'grounded' && this.flags.coordsGiven && this.launchAt !== null && env.time >= this.launchAt) {
       this.launchAt = null;
-      this.say('Dispatch', 'Relay Three, Dispatch. The weather has cleared and the aircraft is airborne.', 5000, 'radio', 0.5);
       this.launchHeli(true);
     }
     this.updateHeli(dt);
@@ -1966,13 +1955,9 @@ export class Mission {
       case 'cabin':
         this.flags.cabinVisited = true;
         this.complete('cabin');
-        g.env.triggerStorm();
-        if (this.chapter === 0 && !this.flags.broadcastStarted) {
-          this.say('You', 'The cabin. Get the stove going, then check in on the radio.', 3500, 'thought', 0.5);
-          // The radio comes alive on its own if the stove is not lit first.
-          this.messageTimers.push(window.setTimeout(() => this.startBroadcast(), 40000));
-        }
-        if (this.flags.stormArrived || g.env.lightLevel() !== 'day') this.startBroadcast();
+        if (this.chapter === 0 && !this.completed.has('fire')) this.say('You', this.flags.inspected ? 'The cabin. Get the stove going.' : 'The cabin. The tower first, while there is light? Or the stove.', 3500, 'thought', 0.5);
+        // Day 1 evening: the radio comes alive on its own after dark.
+        if (this.chapter === 0 && g.env.lightLevel() !== 'day' && !this.flags.broadcastStarted) this.messageTimers.push(window.setTimeout(() => this.startBroadcast(), 6000));
         this.refreshObjective();
         break;
       case 'bridge':
@@ -1985,13 +1970,12 @@ export class Mission {
         break;
       case 'tower':
         this.complete('tower');
-        if (this.chapter < 3) this.setChapter(3);
-        this.say('You', 'Relay Tower 3. The equipment hut should have the control panel.', 4000, 'thought', 0.5);
+        if (!this.flags.inspected) this.say('You', 'Relay Tower 3. The control panel is in the equipment hut.', 4000, 'thought', 0.5);
         this.refreshObjective();
         break;
-      case 'meadow':
-        if (this.chapter >= 4 && this.heli !== 'grounded') {
-          this.complete('meadow');
+      case 'lz':
+        if (this.flags.coordsGiven) {
+          this.complete('evac');
           this.refreshObjective();
         }
         break;
@@ -2014,7 +1998,7 @@ export class Mission {
     const g = this.g;
     if (this.heli === 'none' || this.heli === 'grounded') return;
     this.heliT += dt;
-    const m = landmark('meadow');
+    const m = landmark('lz');
     const gy = g.world.hf.height(m.x, m.z);
     const H = g.heli;
     if (this.heli === 'inbound') {
@@ -2024,7 +2008,7 @@ export class Mission {
         this.heliT = 0;
         this.signalWait = 0;
         g.bus.emit('heli:arrived', {});
-        this.say('Pilot', 'Ground party, we are over the meadow. Show us where you are.', 5500, 'radio');
+        this.say('Pilot', 'Ground party, we are over the clearing. Show us where you are.', 5500, 'radio');
         this.refreshObjective();
       } else if (k > 0.55) {
         const a = (k - 0.55) / 0.45;
@@ -2053,7 +2037,7 @@ export class Mission {
       H.root.rotation.set(0, Math.PI - ang, 0.18);
       H.searchlight.intensity = g.env.darkness() > 0.3 ? 400 : 0;
       if (this.atZone()) {
-        if (!this.completed.has('meadow')) this.complete('meadow');
+        if (!this.completed.has('evac')) this.complete('evac');
         this.signalWait += dt;
         if (this.signalWait > 40 && !this.signalled) {
           this.signalled = true;
@@ -2069,7 +2053,8 @@ export class Mission {
     if (this.heli === 'landing') {
       const k = Math.min(1, this.heliT / 12);
       const from = H.root.position.clone();
-      const off = [6, -4];
+      // The spot it dropped you on three days ago.
+      const off = [-2, 2];
       const tgy = g.world.hf.height(m.x + off[0], m.z + off[1]);
       const target = new THREE.Vector3(m.x + off[0], tgy + 0.1, m.z + off[1]);
       const e = k * k * (3 - 2 * k);

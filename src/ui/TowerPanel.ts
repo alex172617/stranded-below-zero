@@ -1,7 +1,8 @@
 /**
  * Relay Tower 3 control panel puzzle (fictional equipment):
- *   1. Install the replacement fuse
- *   2. Refuel the hut generator (its tank is dry), start it and close the main breaker
+ *   1. Repair: the blown main fuse, the hut generator's cracked spark plug and
+ *      its dry tank (any order; the first look is the day-one inspection)
+ *   2. Start the hut generator and close the main breaker
  *   3. Tune the relay to the station emergency channel (noted in the cabin)
  *   4. Compose and transmit a distress message
  * State persists between visits so the player can leave and come back.
@@ -10,6 +11,8 @@ import { h } from './dom';
 
 export interface TowerState {
   fuse: boolean;
+  /** A new spark plug is in the hut generator. */
+  plug: boolean;
   generator: boolean;
   /** The hut generator's tank has been filled from a carried can. */
   fuelled: boolean;
@@ -20,13 +23,15 @@ export interface TowerState {
   transmitted: boolean;
 }
 
-export const newTowerState = (): TowerState => ({ fuse: false, generator: false, fuelled: false, pulls: 0, breaker: false, channel: null, locked: false, transmitted: false });
+export const newTowerState = (): TowerState => ({ fuse: false, plug: false, generator: false, fuelled: false, pulls: 0, breaker: false, channel: null, locked: false, transmitted: false });
 
 export interface TowerHooks {
   hasFuse: () => boolean;
   useFuse: () => void;
   hasFuel: () => boolean;
   useFuel: () => void;
+  hasPlug: () => boolean;
+  usePlug: () => void;
   readNotes: () => boolean;
   truth: () => { injured: boolean; cold: boolean };
   sound: (kind: 'click' | 'static' | 'pull' | 'engine' | 'radio', level?: number) => void;
@@ -46,8 +51,9 @@ export function buildTowerPanel(state: TowerState, hooks: TowerHooks): HTMLEleme
 
   const render = () => {
     root.innerHTML = '';
-    const step = !state.fuse ? 0 : !state.breaker ? 1 : !state.locked ? 2 : 3;
-    const steps = ['Fuse', 'Power', 'Channel', 'Transmit'].map((n, i) => h('div', { class: `step ${i < step || state.transmitted ? 'done' : i === step ? 'cur' : ''}` }, `${i + 1}. ${n}`));
+    const repaired = state.fuse && state.plug && state.fuelled;
+    const step = !repaired ? 0 : !state.breaker ? 1 : !state.locked ? 2 : 3;
+    const steps = ['Repair', 'Power', 'Channel', 'Transmit'].map((n, i) => h('div', { class: `step ${i < step || state.transmitted ? 'done' : i === step ? 'cur' : ''}` }, `${i + 1}. ${n}`));
     root.append(
       h('div', { class: 'head' }, h('h1', {}, 'Relay Tower 3 · Control Panel'), h('button', { class: 'btn-line', onclick: () => hooks.close() }, 'Step away')),
       h('div', { class: 'steps' }, ...steps),
@@ -58,30 +64,39 @@ export function buildTowerPanel(state: TowerState, hooks: TowerHooks): HTMLEleme
 
     if (state.transmitted) {
       line('> TRANSMISSION SENT · RELAY ACK RECEIVED');
-      line('> Monitor the radio for instructions.', true);
+      line('> Dispatch will call back on this channel and the station radio.', true);
       return;
     }
     if (step === 0) {
       line('RELAY 3 · STATUS: NO POWER');
-      line('Main fuse holder F1 (30A): EMPTY / BLOWN', true);
-      line('Storm surge appears to have blown the main fuse.', true);
-      root.append(
-        h('div', { class: 'actions', style: 'display:flex;gap:8px' },
-          hooks.hasFuse()
-            ? h('button', { class: 'btn-line primary', onclick: () => { hooks.useFuse(); state.fuse = true; hooks.sound('click'); render(); } }, 'Install 30A fuse')
-            : h('div', { style: 'color:var(--orange);font-size:14px' }, 'You need a replacement 30A fuse. The station notes mentioned a spare at the ranger cabin.')),
-      );
+      const parts: [boolean, string, string, () => boolean, () => void, string, string][] = [
+        [state.fuse, 'Main fuse F1 (30A): OK', 'Main fuse F1 (30A): BLOWN', hooks.hasFuse, hooks.useFuse, 'Install the 30A fuse', 'A spare 30A fuse: the shelf in the ranger cabin.'],
+        [state.plug, 'Hut generator spark plug: NEW', 'Hut generator spark plug: CRACKED', hooks.hasPlug, hooks.usePlug, 'Fit the spark plug', 'A spark plug: the Equipment Shed keeps small-engine parts.'],
+        [state.fuelled, 'Hut generator tank: FULL', 'Hut generator tank: DRY', hooks.hasFuel, hooks.useFuel, 'Pour in the fuel can', 'Fuel: the Abandoned Research Camp, up the Old Survey Path.'],
+      ];
+      for (const [ok, good, bad] of parts) line(ok ? good : bad, ok);
+      const acts = h('div', { style: 'display:flex;flex-direction:column;gap:8px;align-items:flex-start' });
+      parts.forEach(([ok, , , has, use, label, where], i) => {
+        if (ok) return;
+        if (has()) acts.append(h('button', { class: 'btn-line primary', onclick: () => {
+          use();
+          if (i === 0) state.fuse = true;
+          else if (i === 1) state.plug = true;
+          else state.fuelled = true;
+          hooks.sound('click');
+          render();
+        } }, label));
+        else acts.append(h('div', { style: 'color:var(--orange);font-size:14px' }, where));
+      });
+      root.append(acts);
       return;
     }
     if (step === 1) {
       line('F1 (30A): OK');
-      line(state.generator ? 'GENERATOR: RUNNING · 230V' : state.fuelled ? 'GENERATOR: STOPPED · fuel 95%' : 'GENERATOR: STOPPED · FUEL 0% · TANK DRY', !state.generator);
+      line(state.generator ? 'GENERATOR: RUNNING · 230V' : 'GENERATOR: STOPPED · fuel 95%', !state.generator);
       line(state.breaker ? 'MAIN BREAKER: CLOSED' : 'MAIN BREAKER: OPEN', !state.breaker);
       const acts = h('div', { style: 'display:flex;gap:8px' });
-      if (!state.fuelled) {
-        if (hooks.hasFuel()) acts.append(h('button', { class: 'btn-line primary', onclick: () => { hooks.useFuel(); state.fuelled = true; hooks.sound('click'); render(); } }, 'Pour in the fuel can'));
-        else acts.append(h('div', { style: 'color:var(--orange);font-size:14px' }, 'The hut generator is bone dry. You need a can of fuel, carried up from the Abandoned Research Camp.'));
-      } else if (!state.generator)
+      if (!state.generator)
         acts.append(h('button', { class: 'btn-line primary', onclick: () => {
           state.pulls++;
           hooks.sound('pull');

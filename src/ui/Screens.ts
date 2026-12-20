@@ -228,13 +228,13 @@ export class Screens {
     this.panel(
       'new',
       'New Expedition',
-      h('p', {}, 'December in the Alaska backcountry. You are a field technician dropped at Caribou Fork Research Station, far from any road, for three days of work. The helicopter will be back for you at the end of them. The weather has other plans.'),
+      h('p', {}, 'December in the Alaska backcountry. You are a field technician flown in to Caribou Fork Research Station, far from any road, to find out why Relay Tower 3 has gone silent. The helicopter will be back for you in three days. The weather has other plans.'),
       h('div', { class: 'row name-row' }, h('label', { for: 'exp-name' }, 'Name this expedition'), h('div', { class: 'name-field' }, input, suggest)),
       h('p', { class: 'note warn' }, 'Use a made-up name, not your own: names stay in this browser, but anyone using it can see them.'),
       problem,
       full ? h('p', { class: 'form-error' }, `You have ${HARD_LIMIT} expeditions, the most this browser keeps. Delete one from Replay Expedition to start another.`)
         : oldest ? h('p', { class: 'note' }, `You have ${count} expeditions. Consider deleting old ones in Replay Expedition (the one played longest ago is "${oldest.name}").`) : null,
-      h('p', { class: 'note' }, 'Each expedition gets its own landscape: the shape of the hills, where the forest grows, where animals and dead wood turn up, and small shifts in when the weather turns. The station, the trails, the supplies and the story are the same every time. Replay an expedition to try the same ground again and compare your decisions. Progress is saved automatically each morning and when a chapter begins, and Save and Quit in the pause menu saves exactly where you are, so you can stop and continue later. Names and saves stay only in this browser.'),
+      h('p', { class: 'note' }, 'Each expedition gets its own landscape: the shape of the hills, where the forest grows, where animals and dead wood turn up, and small shifts in when the weather turns. The station, the trails, the supplies and the story are the same every time. Replay an expedition to try the same ground again and compare your decisions. Progress is saved automatically when each day begins, and Save and Quit in the pause menu saves exactly where you are, so you can stop and continue later. Names and saves stay only in this browser.'),
       h('div', { style: 'display:flex;gap:10px;margin-top:22px' }, begin),
     );
     input.id = 'exp-name';
@@ -307,7 +307,7 @@ export class Screens {
     this.panel(
       'replay',
       'Replay Expedition',
-      h('p', {}, 'Same landscape and weather timing as before. Continue picks up from the last save (each morning, and when a chapter begins); starting over begins a new attempt, and your new assessment is compared with your last attempt on that expedition.'),
+      h('p', {}, 'Same landscape and weather timing as before. Continue picks up from the last save (when each day begins); starting over begins a new attempt, and your new assessment is compared with your last attempt on that expedition.'),
       list.length ? h('ul', { class: 'exp-list' }, ...rows) : h('p', {}, 'No expeditions yet.'),
     );
   }
@@ -345,7 +345,7 @@ export class Screens {
       h('div', { class: 'keys' }, ...k('W A S D', 'Move'), ...k('Mouse', 'Look'), ...k('Shift', 'Sprint (uses stamina)'), ...k('Space', 'Jump'), ...k('C', 'Crouch (keep still: play dead)'), ...k('Left mouse', 'Fire the rifle; on the ground, fight back if a bear attack goes on'), ...k('E', 'Interact'), ...k('F', 'Flashlight'), ...k('1 – 9', 'Take an item in hand; press again to use it (everything you carry is here)'), ...k('X', 'Put away what you hold'), ...k('Q', 'Drop the item in your hand (Shift: the stack)'), ...k('M', 'Map (once found)'), ...k('G', 'Raise compass'), ...k('Esc', 'Pause')),
       h('p', { style: 'font-size:12px;color:var(--muted)' }, 'The rifle (once found): press its slot number to carry it ready, R to load, hold right mouse to aim through the scope, left mouse to fire. Hold Shift while aiming to hold your breath and steady it.'),
       h('h2', { class: 'section' }, 'Your situation'),
-      h('p', {}, 'Survive, get word out, and get out safely. A blizzard arrives early, your pickup is cancelled and the station goes dark. Get through the storm and the night, restart the station generator and try the radio: Dispatch can be heard, but cannot hear you. The only way home is to cross the river, repair Relay Tower 3 on the east ridge, transmit a distress call, survive until the helicopter can fly, and signal it at Ridge Meadow.'),
+      h('p', {}, 'Survive three days, get word out, and get out safely. Day 1: find Relay Tower 3 across the river and learn what is broken, then make camp at the ranger cabin: fire, game you hunt and cook, purified water, and the first night. Day 2: fetch the fuse, a spark plug and fuel, repair the relay and send a distress call; the weather holds the helicopter, so get ready for the blizzard that night. Day 3: hear the extraction coordinates, walk to the Landing Clearing, signal the helicopter with a flare and climb aboard.'),
       h('p', {}, 'There are no markers in the world. Use trail signs, landmarks and your compass; once you find the map (M), it shows where you are, which way you face, and circles where your objective sends you. Whiteout snow hides the trail; deep snow off it is slow and tiring.'),
       h('h2', { class: 'section' }, 'Staying alive'),
       h('ul', { class: 'howto-list' },

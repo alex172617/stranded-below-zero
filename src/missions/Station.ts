@@ -1,31 +1,21 @@
 /**
- * Station power.
- *
- *  - The station generator stands on skids behind the ranger cabin, well away
- *    from the walls, and feeds the cabin's light and radio. It quits during the
- *    storm (Chapter 2: communications go dark). Restoring it means digging the
- *    drifted snow out of its intake, fitting a new spark plug (the equipment
- *    shed), refuelling it from a can (only the abandoned research camp has
- *    fuel left) and pull-starting it (Chapter 3).
+ * Station power: the generator on skids behind the ranger cabin, well away
+ * from the walls, runs the cabin light (and hums). The cabin radio has its own
+ * battery. Scenery only: nothing about it needs repairing.
  */
 import * as THREE from 'three';
 import type { Game } from '../core/Game';
-import type { Mission } from './Mission';
 import { addSnow } from '../rendering/Shared';
 
 export class Station {
-  /** The station has power (generator running). On at the start; lost in the storm. */
-  power = true;
-  powerLost = false;
-  readonly gen = { inspected: false, snow: true, plug: false, fuelled: false };
+  /** The generator is running (always: it is scenery). */
+  readonly power = true;
   private genGroup = new THREE.Group();
-  private intakeSnow: THREE.Object3D | null = null;
   private genLamp: THREE.MeshStandardMaterial | null = null;
   private bulbMat: THREE.MeshStandardMaterial | null = null;
   private genPos = new THREE.Vector3();
-  private flickerT = -1;
 
-  constructor(private g: Game, private m: Mission) {}
+  constructor(private g: Game) {}
 
   async setup() {
     await this.buildGenerator();
@@ -150,35 +140,6 @@ export class Station {
       const roof = box(1.9, 0.05, 2.0, snowy(0x6b6259, 0.6, 0.5), 0, ROOF_Y, 0);
       roof.rotation.x = 0.13;
     }
-    // Drifted snow packed into the air intake grille (the side facing the cabin), with spill
-    // below it: lumpy, flat-backed drifts, not balls. It blows in with the storm and is dug out in play.
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xc9d3de, roughness: 1 });
-    const drift = (sx: number, sy: number, sz: number, x: number, y: number, z: number, seed: number) => {
-      const geo = new THREE.SphereGeometry(1, 28, 18); // indexed, so the normals come out smooth
-      const v = new THREE.Vector3();
-      const pa = geo.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < pa.count; i++) {
-        v.fromBufferAttribute(pa, i);
-        const n = 1 + 0.1 * Math.sin(v.x * 4.1 + seed) * Math.cos(v.y * 3.7 - seed) + 0.05 * Math.sin(v.z * 7.3 + seed * 2);
-        v.multiplyScalar(n);
-        if (v.z < -0.2) v.z = -0.2; // pressed flat against the grille
-        if (v.y < -0.55) v.y = -0.55; // settled flat underneath
-        pa.setXYZ(i, v.x, v.y, v.z);
-      }
-      geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, snowMat);
-      m.scale.set(sx, sy, sz);
-      m.position.set(x, y, z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      return m;
-    };
-    this.intakeSnow = new THREE.Group();
-    this.intakeSnow.add(
-      drift(0.14, 0.19, 0.065, intake.x - 0.02, intake.y - 0.07, intake.z, 1.3),
-    );
-    this.intakeSnow.visible = this.powerLost && this.gen.snow;
-    G.add(this.intakeSnow);
     // Cable to the cabin wall
     const wall = cab.localToWorld(new THREE.Vector3(1.0, 0, -2.9));
     // Lying on the snow all the way, not strung straight through the air or the ground.
@@ -205,104 +166,6 @@ export class Station {
 
     g.scene.add(G);
     g.world.collision.addBox(p.x, p.z, 0.95, 1.0, -ry, p.y, p.y + 1.7, 'generator');
-    g.interactions.add({
-      id: 'station-gen', position: p.clone().add(new THREE.Vector3(0, 0.7, 0)), radius: 0.8, reach: 2.6,
-      enabled: () => true,
-      prompt: () => this.genPrompt(),
-      action: () => this.useGenerator(),
-    });
-  }
-
-  private genPrompt(): string {
-    const inv = this.g.inventory;
-    if (this.power) return this.powerLost ? 'Station generator (running)' : 'Station generator (running)';
-    if (!this.gen.inspected) return 'Check the station generator';
-    if (this.gen.snow) return 'Dig the snow out of the air intake (about 10 min)';
-    if (!this.gen.plug) return inv.has('sparkplug') ? 'Fit a new spark plug (about 10 min)' : 'Generator: fouled spark plug (needs a new plug)';
-    if (!this.gen.fuelled) return inv.has('fuel') ? 'Refuel the generator' : 'Generator: the tank is dry (needs a fuel can)';
-    return 'Pull-start the generator';
-  }
-
-  private useGenerator() {
-    const g = this.g;
-    const inv = g.inventory;
-    if (this.power) {
-      this.m.thought(this.powerLost ? 'Running steady. The station has power again.' : 'The station generator. It powers the cabin light and the radio.', 3500);
-      return;
-    }
-    if (!this.gen.inspected) {
-      this.gen.inspected = true;
-      this.m.thought('Dead. The tank is dry, drifted snow has packed the air intake solid, and the plug is fouled black. A new plug from the shed, and fuel: the old research camp up the survey path is the only place left with any.', 7000);
-      this.m.refreshObjective();
-      return;
-    }
-    if (this.gen.snow) {
-      this.timed(10, () => {
-        this.gen.snow = false;
-        this.intakeSnow?.removeFromParent();
-        g.hud.notify('Intake cleared');
-        this.m.refreshObjective();
-      });
-      return;
-    }
-    if (!this.gen.plug) {
-      if (!inv.has('sparkplug')) {
-        this.m.thought('It will never fire on that plug. The equipment shed keeps small-engine parts.', 4000);
-        return;
-      }
-      this.timed(this.m.fineWork(10), () => {
-        inv.remove('sparkplug', 1, 'used');
-        this.gen.plug = true;
-        g.hud.notify('New spark plug fitted');
-        this.m.refreshObjective();
-      });
-      return;
-    }
-    if (!this.gen.fuelled) {
-      if (!inv.has('fuel')) {
-        this.m.thought('Bone dry. I need a can of fuel. The old research camp up the survey path.', 4500);
-        return;
-      }
-      inv.remove('fuel', 1, 'used');
-      this.gen.fuelled = true;
-      g.audio.splash(false);
-      g.hud.notify('Generator refuelled');
-      this.m.refreshObjective();
-      return;
-    }
-    // Pull-start: it catches on the third pull.
-    g.audio.crackle(0.5);
-    window.setTimeout(() => g.audio.crackle(0.6), 700);
-    window.setTimeout(() => {
-      this.setPower(true);
-      g.hud.notify('Generator running · station power restored');
-      this.m.onPowerRestored();
-    }, 1500);
-  }
-
-  /** Plain data for a checkpoint. */
-  snapshot() {
-    return { power: this.power, powerLost: this.powerLost, gen: { ...this.gen } };
-  }
-
-  /** Puts a checkpoint back (after the station has been built). */
-  restore(s: ReturnType<Station['snapshot']>) {
-    Object.assign(this.gen, s.gen);
-    this.power = s.power;
-    this.powerLost = s.powerLost;
-    this.setLights(s.power);
-    if (this.intakeSnow) this.intakeSnow.visible = this.powerLost && this.gen.snow;
-    if (!this.gen.snow) this.intakeSnow?.removeFromParent();
-  }
-
-  /** Station power on or off (the cabin light, the radio and the generator's hum). */
-  setPower(on: boolean) {
-    this.power = on;
-    if (!on) {
-      this.powerLost = true;
-      if (this.intakeSnow && this.gen.snow) this.intakeSnow.visible = true;
-      this.flickerT = 0;
-    } else this.setLights(true);
   }
 
   private setLights(on: boolean) {
@@ -328,31 +191,8 @@ export class Station {
   update(dt: number) {
     const g = this.g;
     const cam = g.camera.position;
-    // The lights die with a few flickers.
-    if (this.flickerT >= 0) {
-      this.flickerT += dt;
-      const on = this.flickerT < 1.2 && Math.sin(this.flickerT * 37) * Math.sin(this.flickerT * 13) > 0.1;
-      this.setLights(on);
-      if (this.flickerT >= 1.2) {
-        this.flickerT = -1;
-        this.setLights(false);
-      }
-    }
     // Generator hum
     const dGen = cam.distanceTo(this.genPos);
     g.audio.setEngine('generator', this.power ? Math.min(0.5, 6 / (dGen + 4)) * (g.sheltered ? 0.35 : 1) : 0, 30);
-  }
-
-  private timed(minutes: number, fn: () => void) {
-    const g = this.g;
-    g.pauseForModal();
-    g.screens.setFade(1, 0.5);
-    window.setTimeout(() => {
-      g.env.skip(minutes);
-      this.m.passTime(minutes / 60);
-      fn();
-      g.screens.setFade(0, 0.8);
-      g.resumeFromModal();
-    }, 550);
   }
 }

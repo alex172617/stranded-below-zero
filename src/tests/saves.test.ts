@@ -12,7 +12,7 @@ const store = new Map<string, string>();
 const { createExpedition, renameExpedition, deleteExpedition, nameProblem, suggestName, loadExpeditions, NAME_MAX } = await import('../core/Expeditions');
 const { saveCheckpoint, loadCheckpoint, clearCheckpoint, describeCheckpoint } = await import('../core/Checkpoint');
 
-const cp = (expeditionId: string) => ({ version: 1 as const, expeditionId, seed: 7, label: 'Morning', clock: '09:10', day: 2, savedAt: new Date().toISOString(), data: { x: 1 } });
+const cp = (expeditionId: string) => ({ version: 2 as const, expeditionId, seed: 7, label: 'Morning', clock: '09:10', day: 2, savedAt: new Date().toISOString(), data: { x: 1 } });
 
 describe('Expeditions and saves', () => {
   beforeEach(() => store.clear());
@@ -29,9 +29,9 @@ describe('Expeditions and saves', () => {
   it('keeps one checkpoint per expedition and deletes it with the expedition', () => {
     const a = createExpedition('First Winter');
     expect(saveCheckpoint(cp(a.id))).toBe(true);
-    saveCheckpoint({ ...cp(a.id), label: 'The Last Signal', clock: '11:40' });
-    expect(loadCheckpoint(a.id)?.label).toBe('The Last Signal');
-    expect(describeCheckpoint(loadCheckpoint(a.id)!)).toBe('Day 2, 11:40 · The Last Signal');
+    saveCheckpoint({ ...cp(a.id), label: 'Restore Communications', clock: '11:40' });
+    expect(loadCheckpoint(a.id)?.label).toBe('Restore Communications');
+    expect(describeCheckpoint(loadCheckpoint(a.id)!)).toBe('Day 2, 11:40 · Restore Communications');
     deleteExpedition(a.id);
     expect(loadCheckpoint(a.id)).toBeNull();
     expect(loadExpeditions()).toHaveLength(0);

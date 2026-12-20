@@ -3,12 +3,14 @@
 // buttons, from the main menu to the survival assessment.
 //
 // Usage: node scripts/playthrough.mjs [route=careful|mixed|risky] [outDir]
-//  careful  full winter gear, stove stocked for the night, snow melted on the
-//           stove, rope handline on the bridge, accurate call, flare
-//  mixed    no hat or gloves, one armload of wood, eats snow, wades the ford,
-//           changes into dry layers, flashlight signal
+//  careful  full winter gear; day 1: rope handline on the bridge, tower
+//           inspection, snares, stove stocked for the night, snow melted,
+//           snared hare cooked and eaten; day 2: parts, repair, accurate call,
+//           blizzard night in the relay hut; day 3: flare at the Landing Clearing
+//  mixed    no hat or gloves, wades the ford both ways, changes into dry layers,
+//           one armload of wood, flashlight signal
 //  risky    skips the crate, lights the camp stove inside the cabin and
-//           sleeps with it burning (ends Lost)
+//           sleeps with it burning on the first night (ends Lost)
 // Requires the dev server (npm run dev) on http://127.0.0.1:5173/, or URL=...
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
@@ -131,128 +133,167 @@ const state = () => page.evaluate(() => {
 
 const L = await page.evaluate(() => Object.fromEntries(window.__LT__.landmarksForTest().map((l) => [l.id, [l.x, l.z]])));
 
-// --- Landing zone crate
+// --- Day 1: the drop. Gear from the crate.
 const full = route === 'careful';
-if (full) for (const id of ['parka@', 'hat@', 'gloves@', 'flashlight@', 'compass@']) log(id, await act(id));
+if (full) for (const id of ['parka@', 'hat@', 'gloves@', 'flashlight@', 'compass@', 'axe@']) log(id, await act(id));
 if (route === 'mixed') for (const id of ['parka@', 'flashlight@', 'compass@']) log(id, await act(id));
 await shot('02-lz');
 
-// --- Station Trail to the cabin (leaving the LZ records the gear check; arriving brings the storm)
+/** Set a snare on hare run `i` (stand beside it and look at it, like a player). */
+async function setSnare(i) {
+  await page.evaluate((i) => {
+    const g = window.__LT__;
+    const run = g.mission.bush.runs[i];
+    const p = run.pts[Math.floor(run.pts.length / 2)];
+    const x = p.x + 1.4, z = p.z;
+    g.player.spawn(x, z, Math.atan2(-(p.x - x), -(p.z - z)));
+    g.player.pitch = -0.7;
+  }, i);
+  await wait(400);
+  return page.evaluate(() => {
+    const g = window.__LT__;
+    const it = g.interactions.list.find((x) => x.id === 'hare-run' && x.enabled());
+    if (!it) return 'no run in view';
+    const p = it.prompt();
+    it.action();
+    return p;
+  });
+}
+const bridgeEnds = () => page.evaluate(() => { const i = window.__LT__.world.structures.bridgeInfo; return { s: [i.start.x, i.start.z], e: [i.end.x, i.end.z] }; });
+/** Cross the river west to east (or back), by the rigged footbridge or by wading the ford. */
+async function cross(east) {
+  if (full) {
+    const b = await bridgeEnds();
+    const [from, to] = east ? [b.s, b.e] : [b.e, b.s];
+    await walk([await here(), from]);
+    await walk([from, to], 0.8, 70);
+    await walk([to, [to[0] + (to[0] - from[0]) * 0.3, to[1] + (to[1] - from[1]) * 0.3]], 0.8, 70);
+  } else {
+    const [a, b] = east ? [[L.ford[0] - 12, L.ford[1]], [L.ford[0] + 20, L.ford[1]]] : [[L.ford[0] + 20, L.ford[1]], [L.ford[0] - 12, L.ford[1]]];
+    await walk([await here(), a]);
+    // Wade at walking pace (about 1.4 m/s) so the water has its real effect.
+    await walk([a, b], 0.7, 500);
+  }
+  await wait(500);
+}
+async function panelStep(name) {
+  if (await page.getByRole('button', { name }).count()) await click(name);
+}
+
+// --- To the cabin, then the shed (snares, rope), then the tower
 await walk([L.lz, L.cabin.map((v, i) => v + (i ? 9 : 0))]);
 await wait(800);
 await shot('03-cabin-exterior');
 log(await state());
-log('radio', await act('cabin-radio'));
-// The broadcast plays, then the station loses power.
-await page.waitForFunction(() => window.__LT__.mission.completed.has('broadcast'), null, { timeout: 40000 });
-log('after broadcast', await state(), 'power', await page.evaluate(() => window.__LT__.mission.station.power));
-await shot('03b-power-out');
 
 if (route === 'risky') {
+  // Rest on the bunk until dark, then light the camp stove inside and sleep with it burning.
   log('campstove', await act('campstove@'));
-  log('use campstove', await use('water'), await use('water'), await use('campstove'));
+  const bedPrompt = () => page.evaluate(() => window.__LT__.interactions.list.find((i) => i.id === 'cabin-bed')?.prompt() ?? '');
+  for (let i = 0; i < 12 && /^Rest/.test(await bedPrompt()); i++) {
+    await act('cabin-bed');
+    await wait(1800);
+  }
+  log('dark', await state());
+  // Stand in the middle of the room (between the stove and the bunk).
+  await page.evaluate(() => {
+    const g = window.__LT__;
+    const a = g.interactions.list.find((i) => i.id === 'cabin-stove').position, b = g.interactions.list.find((i) => i.id === 'cabin-bed').position;
+    g.player.spawn((a.x + b.x) / 2, (a.z + b.z) / 2, 0);
+  });
+  await wait(300);
+  log('use campstove', await use('water'), await use('campstove'), await page.evaluate(() => window.__LT__.shelterName));
   await wait(400);
   await shot('04-campstove-dialog');
   await click('Light it here, inside');
-  await wait(4000);
-  log(await state());
+  await wait(800);
+  log('bed', await act('cabin-bed'));
 } else {
+  await walk([await here(), L.shed]);
+  for (const id of full ? ['rope@', 'snare@', 'flare@'] : ['snare@']) log(id, await act(id));
+  // Two snares on the hare runs near the cabin, before the long walk.
+  log('snare', await setSnare(0));
+  log('snare', await setSnare(1));
+  await walk([await here(), [L.bridge[0] - 14, L.bridge[1] + 2]]);
+  if (full) {
+    log('sign', await act('bridge-sign'));
+    log('anchor', await act('bridge-anchor'));
+    await shot('05-bridge-rigged');
+  }
+  await cross(true);
+  log('across', await state());
+  await walk([await here(), L.tower.map((v, i) => v + (i ? 8 : -8))], 6, 60);
+  await wait(1000);
+  log('inspect', await act('tower-panel'));
+  await wait(500);
+  await shot('06-tower-inspection');
+  await click('Step away');
+  await wait(400);
+  log('inspected', await state());
+  await walk([await here(), [L.bridge[0] + 16, L.bridge[1]]], 6, 60);
+  await cross(false);
+  if (!full) log('dry layers', await act('dry-layers@'), await use('dry-layers'));
+
+  // --- Camp: stove, firewood, water, then the snares and dinner
+  await walk([await here(), L.cabin]);
   log('notes', await act('cabin-notes'));
   await click('Close');
-  for (const id of ['map@', 'fuse@', 'tablets@', 'food@cabin', 'dry-layers@', 'mittens@', 'campstove@', 'blanket@']) log(id, await act(id));
-  await shot('05-cabin-interior');
+  for (const id of full ? ['map@', 'fuse@', 'tablets@', 'food@cabin', 'dry-layers@', 'mittens@', 'blanket@'] : ['fuse@', 'tablets@']) log(id, await act(id));
   log('light stove', await act('cabin-stove'));
   const loads = full ? 4 : 1;
   for (let i = 0; i < loads; i++) log('woodpile', await act('woodpile', { dist: 1.6 }));
-  await shot('06-woodpile');
-  if (full) {
-    log('drink', await use('water'), await use('water'));
-    log('melt', await act('stove-pot'));
-    await wait(1500);
-    log('eat', await use('food'));
-  } else {
-    // Empty the bottle, then eat snow outside.
-    for (let i = 0; i < 4; i++) await use('water');
-    log('eat snow', await use('eat-snow'));
+  log('drink', await use('water'));
+  log('melt', await act('stove-pot'));
+  await wait(1500);
+  await shot('07-camp');
+  // Rest until the snares catch something.
+  const caught = () => page.evaluate(() => window.__LT__.interactions.list.some((i) => i.id.startsWith('snare-') && /take it/.test(i.prompt())));
+  for (let i = 0; i < 8 && !(await caught()); i++) {
+    await act('cabin-bed');
+    await wait(1800);
   }
-  await shot('07-hotbar');
-}
-
-// --- Wait for the blizzard, then bed down
-await page.waitForFunction(() => window.__LT__.env.grounded(), null, { timeout: 60000 });
-await wait(full ? 9000 : 3000);
-await walk([await here(), L.cabin]);
-await shot('08-blizzard');
-if (route === 'risky') {
-  // Light the camp stove inside again and sleep with it burning (the bunk has no dialog: E sleeps).
-  const r = await use('campstove');
-  log('relight', r);
-  if (r === null) {
-    await wait(400);
-    await click('Light it here, inside');
-    await wait(500);
+  const snareId = await page.evaluate(() => window.__LT__.interactions.list.find((i) => i.id.startsWith('snare-') && /take it/.test(i.prompt()))?.id ?? null);
+  log('snare caught', snareId, await state());
+  if (snareId) {
+    if (await page.evaluate(() => window.__LT__.inventory.noRoom('hare', 1))) log('  make room:', await makeRoom());
+    log('take hare', await act(snareId));
+    await walk([await here(), L.cabin]);
+    log('cook', await act('stove-cook'));
+    await wait(1800);
+    log('eat', await use('cooked-hare'));
   }
+  log('day 1 camp', await state());
+  await shot('08-day1-evening');
+  // Sleep once it is dark (the bunk rests 30 minutes until then).
+  const bedPrompt = () => page.evaluate(() => window.__LT__.interactions.list.find((i) => i.id === 'cabin-bed')?.prompt() ?? '');
+  for (let i = 0; i < 12 && /^Rest/.test(await bedPrompt()); i++) {
+    await act('cabin-bed');
+    await wait(1800);
+  }
+  log('bed', await act('cabin-bed'));
 }
-log('bed', await act('cabin-bed'));
 await wait(300);
 await shot('09-bed');
+
 if (route !== 'risky') {
   await wait(2500);
-  log('morning', await state());
-  await shot('10-morning');
-
-  if (route === 'careful') {
-    // Chapter 3: the generator: dig out the intake, a plug from the shed, fuel from the old camp, then the radio.
-    log('gen', await act('station-gen', { dist: 1.8 }));
-    await shot('10b-generator');
-    log('gen', await act('station-gen', { dist: 1.8 }));
-    await wait(1500);
-    log('plug', await act('sparkplug@'));
-    log('gen', await act('station-gen', { dist: 1.8 }));
-    await wait(1500);
-    await walk([L.cabin, [-88, 36], [-102, 12], [-114, -16], [-124, -44], [L.camp[0] - 3, L.camp[1]]], 5, 40);
-    log('fuel', await act('fuel@camp-crate'));
-    await walk([[L.camp[0] - 3, L.camp[1]], [-124, -44], [-114, -16], [-102, 12], [-88, 36], L.cabin], 5, 40);
-    log('gen', await act('station-gen', { dist: 1.8 }));
-    log('gen', await act('station-gen', { dist: 1.8 }));
-    await page.waitForFunction(() => window.__LT__.mission.station.power, null, { timeout: 10000 });
-    log('power back', await state());
-    log('radio', await act('cabin-radio'));
-    await page.waitForFunction(() => window.__LT__.mission.completed.has('contact'), null, { timeout: 30000 });
-    log('contact', await state(), 'flight', await page.evaluate(() => window.__LT__.mission.flightAt));
-    await shot('10c-contact');
-  }
-  if (route === 'careful' || route === 'mixed') {
-  // The relay hut generator is dry: the last can of fuel from the old camp goes up the ridge.
-  log('fuel for the relay', await act(route === 'careful' ? 'fuel@camp-table' : 'fuel@camp-crate'));
-  if (route === 'careful') {
-    for (const id of ['rope@', 'battery@', 'flare@', 'handwarmer@']) log(id, await act(id));
-    await walk([L.shed, [L.bridge[0] - 14, L.bridge[1] + 2]]);
-    log('sign', await act('bridge-sign'));
-    log('anchor', await act('bridge-anchor'));
-    await shot('11-bridge-rigged');
-    const b = await page.evaluate(() => { const i = window.__LT__.world.structures.bridgeInfo; return { s: [i.start.x, i.start.z], e: [i.end.x, i.end.z] }; });
-    await walk([b.s, b.e], 0.8, 70);
-    await walk([b.e, [b.e[0] + (b.e[0] - b.s[0]) * 0.3, b.e[1] + (b.e[1] - b.s[1]) * 0.3]], 0.8, 70);
-  } else {
-    await walk([L.cabin, [L.ford[0] - 12, L.ford[1]]], 4, 60);
-    // Wade at walking pace (about 1.4 m/s) so the water has its real effect.
-    await walk([[L.ford[0] - 12, L.ford[1]], [L.ford[0] + 20, L.ford[1]]], 0.7, 500);
-    await wait(500);
-    log('after ford', await state());
-    log('dry layers', await use('dry-layers'));
-  }
-  await wait(600);
-  log(await state());
-  await shot('12-across-river');
-
-  // --- Tower
+  log('day 2', await state(), await page.evaluate(() => [...window.__LT__.mission.completed]));
+  await shot('10-day2-morning');
+  // --- Day 2: the parts: the fuse (cabin), a spark plug (shed), fuel (Research Camp)
+  if (!full) log('food', await act('food@cabin'));
+  await walk([await here(), [-88, 36], [-102, 12], [-114, -16], [-124, -44], [L.camp[0] - 3, L.camp[1]]], 5, 40);
+  log('fuel', await act('fuel@camp-crate'));
+  await walk([[L.camp[0] - 3, L.camp[1]], [-124, -44], [-114, -16], [-102, 12], [-88, 36], L.cabin], 5, 40);
+  await walk([L.cabin, L.shed]);
+  log('plug', await act('sparkplug@'));
+  await walk([await here(), [L.bridge[0] - 14, L.bridge[1] + 2]]);
+  await cross(true);
   await walk([await here(), L.tower.map((v, i) => v + (i ? 8 : -8))], 6, 60);
-  await wait(1000);
-  await shot('13-tower');
   log('panel', await act('tower-panel'));
-  await click('Install 30A fuse');
-  await click('Pour in the fuel can');
+  await shot('11-panel-repair');
+  await panelStep('Install the 30A fuse');
+  await panelStep('Fit the spark plug');
+  await panelStep('Pour in the fuel can');
   await click(/Pull starter cord/);
   await click(/Pull again/);
   await click(/Pull again/);
@@ -265,34 +306,37 @@ if (route !== 'risky') {
   if (truth.cold) await click('Cold and wet');
   if (!truth.injured && !truth.cold) await click('No injuries, warm');
   await click('Request evacuation');
-  await shot('14-panel-compose');
+  await shot('12-panel-compose');
   await click('Hold to transmit');
   await wait(400);
   await click('Step away');
   await wait(300);
-  log('truth', truth, await state());
-  // The weather holds the flight until tomorrow: get through a second night in the relay hut.
-  const phase = await page.evaluate(() => window.__LT__.mission.heliPhase);
-  log('after transmit', phase);
-  if (phase === 'grounded') {
-    await wait(1000);
-    // No dialog: in daylight the hut rests until dusk, then E again sleeps until morning.
-    const hutPrompt = () => page.evaluate(() => window.__LT__.interactions.list.find((i) => i.id === 'hut-wait')?.prompt() ?? '');
-    for (let i = 0; i < 3 && /^Rest/.test(await hutPrompt()); i++) {
-      log('hut rest', await act('hut-wait'));
-      await wait(2500);
-    }
-    await shot('14b-second-night');
-    log('hut', await act('hut-wait'));
-    await wait(3000);
-    log('second morning', await state());
-    // The crew takes off about 20 game minutes after first light.
-    log('wait for takeoff', await page.evaluate(() => { const g = window.__LT__; g.env.skip(21); return g.env.clock(); }));
+  log('transmitted', truth, await state(), await page.evaluate(() => window.__LT__.mission.heliPhase));
+
+  // --- The blizzard night in the relay hut (no stove): rest until dusk, then sleep.
+  const hutPrompt = () => page.evaluate(() => window.__LT__.interactions.list.find((i) => i.id === 'hut-wait')?.prompt() ?? '');
+  for (let i = 0; i < 12 && /^Rest/.test(await hutPrompt()); i++) {
+    log('hut rest', await act('hut-wait'));
+    await wait(2000);
   }
+  await shot('13-blizzard');
+  log('blizzard', await state());
+  log('hut', await act('hut-wait'));
+  await wait(3500);
+  log('day 3', await state());
+  await shot('14-day3-morning');
+  // --- Day 3: the coordinates come over the radio; the crew takes off about 25 minutes later.
+  await page.waitForFunction(() => window.__LT__.mission.flags.coordsGiven, null, { timeout: 20000 });
+  log('coords', await state());
+  log('eat', await use('food'));
+  log('wait for takeoff', await page.evaluate(() => { const g = window.__LT__; g.env.skip(26); return g.env.clock(); }));
   await page.waitForFunction(() => window.__LT__.mission.heliPhase === 'inbound', null, { timeout: 30000 });
 
-  // --- Meadow, fast-forward the ETA, signal
-  await walk([L.tower, L.meadow], 6, 60);
+  // --- Back across the river to the Landing Clearing; fast-forward the ETA, signal
+  await walk([await here(), [L.bridge[0] + 16, L.bridge[1]]], 6, 60);
+  await cross(false);
+  await walk([await here(), L.cabin, L.lz], 6, 60);
+  log('at lz', await state());
   await page.evaluate(() => window.__LT__.mission.debugSkipHeli?.());
   await page.waitForFunction(() => window.__LT__.mission.heliPhase === 'circling', null, { timeout: 120000 });
   await wait(1500);
@@ -308,7 +352,6 @@ if (route !== 'risky') {
   await wait(800);
   await shot('16-heli-landed');
   log('board', await act('heli-board', { dist: 3 }));
-  }
 }
 
 await page.waitForFunction(() => window.__LT__.state === 'report', null, { timeout: 60000 });

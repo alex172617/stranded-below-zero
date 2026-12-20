@@ -42,7 +42,7 @@ export interface ScheduledWeather {
   /** Game minutes since expedition start. */
   at: number;
   preset: WeatherPreset;
-  /** Part of the storm's arrival: moved earlier by triggerStorm(). */
+  /** Part of the storm's arrival (the second afternoon). */
   storm?: boolean;
 }
 
@@ -63,8 +63,8 @@ export const NIGHT = SUNSET + TWILIGHT;
 const NOON_ELEVATION = 0.08;
 /** Game start: about two hours of daylight left. */
 const START_TIME = 13 * 60 + 40;
-/** When the overnight blizzard breaks (minutes since the first midnight). */
-const STORM_BREAKS = 24 * 60 + 4 * 60 + 40;
+/** When the blizzard of the second night breaks (minutes since the first midnight): 04:40 on day 3. */
+export const STORM_BREAKS = 2 * 24 * 60 + 4 * 60 + 40;
 
 /**
  * National Weather Service wind chill (2001 formula), in °F and mph:
@@ -133,20 +133,21 @@ export class Environment {
     this.setPreset('clear', true);
     this.stormTriggered = false;
     this.snowCover = 0.82;
-    // Seeded schedule: a clear, cold arrival; the storm front clouds the sky over
-    // within minutes, snows by minute ~45 at the latest, blows a blizzard through
-    // the night, and clears before the late December dawn.
-    const stormAt = 40 + this.rng.range(-3, 6);
+    // Seeded schedule: a clear, cold arrival and a clear first night; the second
+    // afternoon clouds over, snows by about 16:00 and blows a blizzard through the
+    // second night, which clears before the late December dawn of the third day.
     const abs = (clock: number) => clock - this.startTime;
+    const D2 = 24 * 60;
+    const stormAt = abs(D2 + 16 * 60) + this.rng.range(-10, 15);
     this.schedule = [
-      { at: 7 + this.rng.range(0, 2), preset: 'overcast' },
-      { at: 15 + this.rng.range(0, 3), preset: 'flurries' },
+      { at: abs(D2 + 12 * 60 + 30) + this.rng.range(0, 20), preset: 'overcast' },
+      { at: abs(D2 + 14 * 60 + 30) + this.rng.range(0, 20), preset: 'flurries' },
       { at: stormAt, preset: 'snow', storm: true },
-      { at: stormAt + 9 + this.rng.range(0, 4), preset: 'blizzard', storm: true },
+      { at: stormAt + 50 + this.rng.range(0, 15), preset: 'blizzard', storm: true },
       { at: abs(STORM_BREAKS), preset: 'snow' },
-      { at: abs(24 * 60 + 6 * 60 + 30), preset: 'flurries' },
-      { at: abs(24 * 60 + 7 * 60 + 30), preset: 'clearing' },
-      { at: abs(24 * 60 + 8 * 60 + 30), preset: 'clear' },
+      { at: abs(D2 + 24 * 60 + 6 * 60 + 30), preset: 'flurries' },
+      { at: abs(D2 + 24 * 60 + 7 * 60 + 30), preset: 'clearing' },
+      { at: abs(D2 + 24 * 60 + 8 * 60 + 30), preset: 'clear' },
     ];
   }
 
@@ -181,18 +182,6 @@ export class Environment {
     this.target = { ...PRESETS[p] };
     if (immediate) Object.assign(this.w, this.target);
     this.bus.emit('weather:changed', { condition: p });
-  }
-
-  /** Mission trigger: bring the storm forward (on reaching the cabin). */
-  triggerStorm() {
-    if (this.stormTriggered) return;
-    this.stormTriggered = true;
-    const now = this.elapsedMinutes;
-    const first = this.schedule.find((s) => s.storm);
-    if (first && first.at > now + 1) {
-      const shift = first.at - (now + 1);
-      for (const s of this.schedule) if (s.storm) s.at -= shift;
-    }
   }
 
   /** Advance the game clock (resting); the weather follows the schedule. */

@@ -13,7 +13,8 @@
  * lines that were still playing.
  */
 export interface Checkpoint {
-  version: 1;
+  /** 2 since the three-day story (2026-12-20); older saves are not loaded. */
+  version: 2;
   expeditionId: string;
   seed: number;
   /** What the save point was: "Morning" or the chapter that began. */
@@ -54,7 +55,7 @@ export function saveCheckpoint(cp: Checkpoint): boolean {
 
 export function loadCheckpoint(expeditionId: string): Checkpoint | null {
   const cp = readAll()[expeditionId];
-  return cp && cp.version === 1 ? cp : null;
+  return cp && cp.version === 2 ? cp : null;
 }
 
 export function clearCheckpoint(expeditionId: string) {

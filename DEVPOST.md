@@ -2,7 +2,7 @@
 
 > Draft for the author to edit. Fill in the bracketed parts. Do not add playtest results, learning outcomes or statistics unless you have actually collected them.
 
-**Tagline:** Survive a blizzard and a long winter night, then learn exactly which of your decisions kept you alive.
+**Tagline:** Survive three days and a blizzard night in the Alaska backcountry, then learn exactly which of your decisions kept you alive.
 
 **Event:** Hackstead: Winterfest. Theme: Winter Emergency Services.
 
@@ -27,16 +27,15 @@ Winter emergencies are usually not one dramatic moment. They are a chain of ordi
 
 ## What it does
 
-A helicopter drops you at a remote research station in the Alaska backcountry in December, with pickup in three days. Then an emergency broadcast: a severe blizzard is arriving early, the pickup is cancelled, and the station's power and radio go dead. Your goal is to survive, establish communication and arrange a safe evacuation, in five chapters (The Drop, The Warning, Cut Off, The Last Signal, Extraction) and one way home. To get there you have to:
+A helicopter drops you at a remote research station in the Alaska backcountry in December to find out why a relay tower has gone silent, with pickup in three days. That evening the radio carries a storm watch: a blizzard tomorrow night, another system behind it, and nobody can hear you while the relay is down. Your goal is to survive, get word out and get home, over three days (Establish Survival, Restore Communications, Escape) with one way home. To get there you have to:
 
 - put on the right layers and keep them dry;
-- shelter when the blizzard hits, and prepare the cabin for a night that lasts until after 9 a.m. (fuel, dry clothes, food, water);
-- get water by melting snow, not eating it;
+- cross a half-frozen river and inspect Relay Tower 3 on the first afternoon, before a night that lasts until after 9 a.m.;
+- make camp: light the stove, hunt (snare or rifle), cook the meat through, and get water by melting snow or treating it, not eating snow;
 - avoid running a camp stove indoors (carbon monoxide);
-- in the morning, restart the station generator and try the radio;
-- learn that Dispatch can be heard but cannot hear you: the relay tower is down, so nobody knows you need help;
-- cross a half-frozen river, repair Relay Tower 3 and send an accurate distress call;
-- survive a second night when weather holds the helicopter, then signal it with a flare at Ridge Meadow;
+- on day 2, fetch a fuse, a spark plug and fuel from three buildings, repair the relay and send an accurate distress call;
+- learn that the weather holds the helicopter, and prepare for the blizzard night (fuel, dry clothes, food, water);
+- on day 3, walk to the evacuation zone and signal the helicopter with a flare;
 - keep yourself fed and warm along the way: the station has little food, so fell dead spruce for firewood, set snares and hunt with the station rifle, and cook the meat through. A field guide card explains each need (water, food, heat, sleep) the first time it matters;
 - handle wildlife the way ADF&G and the NPS advise: back away from a moose or bear; run from a charging moose and get a tree between you; stand your ground through a bear's bluff charge; if knocked down, curl up or play dead and stay down until it has gone, and fight back only if a bear's attack goes on.
 
@@ -66,7 +65,7 @@ Below Zero is built on STRANDED, a wilderness survival simulator the author star
 - The survival model, Decision Engine and evaluators are plain, deterministic TypeScript, covered by unit tests.
 - Automated headless-Chrome playthroughs run three routes (careful, mixed, risky) from the main menu to the assessment; 67 unit tests cover the survival model, the Decision Engine, carrying limits and saves.
 - Models that are not CC0 scans (the helicopter, moose, caribou, grizzly, hare, the first-person hands, the generator, the bunk, the hatchet, the rifle, the water bottle, camp stove, fuel can and meat) are built by Python scripts in headless Blender, not by generative AI.
-- Progress saves in the browser each morning, at each chapter and on Save and Quit; nothing is sent anywhere.
+- Progress saves in the browser each morning and on Save and Quit; nothing is sent anywhere.
 - Hosted as static files on Cloudflare Pages.
 - On first launch, a graphics preset is chosen from the GPU and CPU: ordinary laptops start on a lighter setting, and high-end GPUs start on Ultra (full native resolution, longer view distance, denser forest).
 
