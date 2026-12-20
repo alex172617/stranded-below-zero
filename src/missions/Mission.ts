@@ -1587,7 +1587,7 @@ export class Mission {
     if (this.heli === 'circling' && this.atZone() && this.flashTimes.length >= 6 && !this.signalled) this.signal('flashlight');
   }
 
-  /** At the pickup zone (Ridge Meadow, or the landing clearing for the welfare flight). */
+  /** At the pickup zone (Ridge Meadow). */
   private atZone() {
     const m = landmark('meadow');
     const p = this.g.player.position;

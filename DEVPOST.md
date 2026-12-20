@@ -65,7 +65,7 @@ Below Zero is built on STRANDED, a wilderness survival simulator the author star
 - Snow is a shader injected into every material: it settles on upward-facing surfaces and is masked out of building interiors. Terrain snow has packed trails, drifts and glints. Falling snow is GPU billboards with wind drift. The blizzard is whiteout fog plus a howling wind synthesized with Web Audio.
 - The survival model, Decision Engine and evaluators are plain, deterministic TypeScript, covered by unit tests.
 - Automated headless-Chrome playthroughs run three routes (careful, mixed, risky) from the main menu to the assessment; 67 unit tests cover the survival model, the Decision Engine, carrying limits and saves.
-- Models that are not CC0 scans (the helicopter, moose, caribou, grizzly, hare, the first-person hands, the generator, the bunk, the hatchet) are built by Python scripts in headless Blender, not by generative AI.
+- Models that are not CC0 scans (the helicopter, moose, caribou, grizzly, hare, the first-person hands, the generator, the bunk, the hatchet, the rifle) are built by Python scripts in headless Blender, not by generative AI.
 - Progress saves in the browser each morning, at each chapter and on Save and Quit; nothing is sent anywhere.
 - Hosted as static files on Cloudflare Pages.
 - On first launch, a graphics preset is chosen from the GPU and CPU: ordinary laptops start on a lighter setting, and high-end GPUs start on Ultra (full native resolution, longer view distance, denser forest).
