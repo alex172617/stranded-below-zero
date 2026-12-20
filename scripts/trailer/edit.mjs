@@ -14,44 +14,48 @@ const CLIPS = path.join(OUT, 'clips');
 // [shot, first frame, end frame (exclusive)]
 export const EDIT = [
   // 0:00 Establishing
-  ['est_aurora', 0, 330],
+  ['est_aurora', 0, 270],
   ['est_forest', 0, 270],
-  ['est_valley', 0, 270],
-  // Arrival and deployment
-  ['heli_approach', 0, 330],
-  ['heli_seat', 0, 260],
-  ['deploy', 60, 480],
+  ['est_valley', 0, 240],
+  // Day 1: the drop
+  ['heli_approach', 0, 240],
+  ['heli_seat', 0, 240],
+  ['deploy', 60, 390],
   ['gear', 0, 240],
-  // Exploration and the emergency
-  ['trail', 0, 360],
+  // Day 1: shelter and heat first, then water, food and the first night
+  ['trail', 0, 210],
   ['cabin_arrive', 0, 240],
   ['stove', 0, 240],
   ['broadcast1', 0, 300],
-  ['broadcast2', 0, 360],
-  // The storm night and the morning
-  ['blizzard', 0, 300],
-  ['bed', 0, 300],
-  ['generator', 0, 240],
-  ['dispatch', 0, 360],
-  // Day two: mechanics
+  ['broadcast2', 0, 330],
+  ['snare', 30, 270],
+  ['hare', 60, 330],
+  ['cook', 0, 300],
+  ['bed', 0, 210],
+  // Day 2: at first light, the map and the tower; what is broken
   ['map', 0, 210],
-  ['fell', 60, 360],
-  ['fire', 60, 360],
-  // Survival and the wild
-  ['moose', 60, 540],
-  ['bridge', 0, 390],
-  ['rifle', 60, 560],
-  ['bear', 150, 600],
-  ['bear_down', 60, 700],
-  // The relay tower
-  ['tower_walk', 0, 330],
-  ['panel', 30, 330],
+  ['bridge', 0, 300],
+  ['tower_walk', 0, 270],
+  ['inspect', 0, 360],
+  // Day 2: firewood, and the wild
+  ['fell', 60, 330],
+  ['fire', 60, 300],
+  ['moose', 60, 450],
+  ['rifle', 100, 520],
+  ['bear', 150, 570],
+  ['bear_down', 60, 600],
+  // Day 2: the repair, the call, the blizzard night
+  ['panel', 30, 300],
   ['panel', 690, 810],
-  ['est_tower', 0, 300],
-  // Rescue
-  ['flare', 0, 540],
-  ['landing', 0, 480],
-  ['outro', 0, 640],
+  ['dispatch', 180, 600],
+  ['blizzard', 0, 300],
+  ['bed2', 0, 180],
+  // Day 3: the coordinates, the walk out, the rescue
+  ['coords', 360, 660],
+  ['evac_walk', 0, 270],
+  ['flare', 0, 450],
+  ['landing', 0, 300],
+  ['outro', 0, 600],
 ];
 
 const total = EDIT.reduce((s, [, a, b]) => s + (b - a), 0);

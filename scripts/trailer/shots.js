@@ -487,6 +487,7 @@
         D.keys();
       },
     },
+    /* ---------------------------------------------------------------- Day 1 */
     // The Station Trail: red-taped lath stakes through the spruce, long low shadows.
     trail: {
       session: 'story',
@@ -502,11 +503,122 @@
         D.keys();
       },
     },
-    // The ranger cabin comes into view at the end of the trail.
+    // Before dark: snare wire from the shed, set across a hare run near the cabin.
+    snare: {
+      session: 'story',
+      frames: 300,
+      async setup() {
+        const g = G();
+        await D.hop([[G().player.position.x, G().player.position.z], [-50, 40], [-18, 14]], 6);
+        D.act('snare@');
+        D.act('rope@');
+        D.silence();
+        const runs = g.mission.bush.runs;
+        const at = (i) => runs[i].pts[Math.floor(runs[i].pts.length / 2)];
+        const stand = async (p) => {
+          const x = p.x + 1.5, z = p.z + 0.4;
+          D.place(x, z, Math.atan2(-(p.x - x), -(p.z - z)), D.faceAngles(p.x, p.y, p.z).pitch);
+          await D.advance(0.3);
+        };
+        // A second snare first, out of shot (the camera is not rendered during setup, so set it directly).
+        await stand(at(1));
+        g.mission.bush.targetRun = at(1);
+        g.mission.bush.onRun();
+        await D.advance(0.5);
+        D.silence();
+        D._run = at(0);
+        await stand(D._run);
+      },
+      frame(D, t) {
+        const p = D._run;
+        D.aimAt(p.x, p.y, p.z, 3, 0, 0.04 * Math.sin(t * 0.6));
+        if (Math.abs(t - 1.2) < 0.009) D.interact('hare-run');
+      },
+    },
+    // Day two: rig a handline at the old footbridge and cross.
+    bridge: {
+      session: 'story',
+      frames: 420,
+      async setup() {
+        const g = G();
+        await D.advance(1);
+        const B = D.L('bridge');
+        await D.hop([[G().player.position.x, G().player.position.z], [-18, 14], [B.x - 14, B.z + 2]]);
+        D.act('bridge-sign');
+        await D.advance(1);
+        D.act('bridge-anchor');
+        await D.advanceUntil(() => !g.modals.current && g.state === 'playing', 20);
+        await D.advance(1.5);
+        D.silence();
+        const i = g.world.structures.bridgeInfo;
+        D._b = { s: [i.start.x, i.start.z], e: [i.end.x, i.end.z] };
+        const s = D._b.s, e = D._b.e;
+        const ux = (e[0] - s[0]), uz = (e[1] - s[1]);
+        const L = Math.hypot(ux, uz);
+        D.place(s[0] - (ux / L) * 2.5, s[1] - (uz / L) * 2.5, Math.atan2(-ux, -uz), -0.05);
+        await D.advance(0.3);
+      },
+      frame(D, t) {
+        const { s, e } = D._b;
+        const ux = (e[0] - s[0]), uz = (e[1] - s[1]);
+        G().input.keys.delete('ShiftLeft');
+        D.walk([[s[0] - ux * 0.1, s[1] - uz * 0.1], [e[0] + ux * 0.4, e[1] + uz * 0.4]], { ahead: 6, pitch: -0.12 + 0.04 * Math.sin(t * 0.7), rate: 2 });
+      },
+      after() {
+        D.keys();
+      },
+    },
+    // The relay tower: the climb up the ridge to it.
+    tower_walk: {
+      session: 'story',
+      frames: 360,
+      async setup() {
+        await D.advance(1);
+        await D.hop([[G().player.position.x, G().player.position.z], [104, -96], [94, -110], [112, -122], [132, -130], [140, -133]], 6);
+        D.heal();
+        D.silence();
+        D._p = [[132, -130], [150, -138]];
+        D.place(134, -131, Math.atan2(-(150 - 134), -(-138 + 131)), 0.1);
+        await D.advance(0.4);
+      },
+      frame(D, t) {
+        D.walk(D._p, { ahead: 8, pitch: 0, rate: 1.6, stopAt: 5 });
+        const tp = D.interactionPos('tower-panel');
+        if (tp) D.aimAt(tp.x, tp.y + 10, tp.z, 2.5);
+      },
+      after() {
+        D.keys();
+      },
+    },
+    // The first look at the panel: fuse blown, plug cracked, tank dry. Step away: the parts are back across the river.
+    inspect: {
+      session: 'story',
+      frames: 420,
+      async setup() {
+        await D.hop([[G().player.position.x, G().player.position.z], [146, -138]], 3);
+        D.silence();
+        const p = D.interactionPos('tower-panel');
+        D.standNear(p, 1.3, p.x - 3, p.z + 2, 0);
+        D._p = p;
+        await D.advance(0.5);
+      },
+      frame(D, t) {
+        if (Math.abs(t - 0.4) < 0.009) D.interact('tower-panel');
+        if (Math.abs(t - 4.6) < 0.009) D.clickButton('Step away');
+        if (t > 4.6) {
+          const p = D._p;
+          D.aimAt(p.x, p.y + 0.3, p.z, 1.2, 0.5 * smooth((t - 4.8) / 2), 0.05);
+        }
+      },
+    },
+    // The ranger cabin comes into view at the end of the trail, mid-afternoon.
     cabin_arrive: {
       session: 'story',
       frames: 270,
       async setup() {
+        await D.advance(1);
+        D.heal();
+        D.silence();
         D.place(-91, 82, Math.atan2(-(-86 + 91), -(76 - 82)), -0.02);
         await D.advance(0.3);
       },
@@ -517,12 +629,13 @@
         D.keys();
       },
     },
-    // Inside: lighting the stove.
+    // Inside: lighting the stove (the radio comes alive a moment later).
     stove: {
       session: 'story',
       frames: 270,
       async setup() {
         const c = D.cabin();
+        D.silence();
         const p = D.interactionPos('cabin-stove');
         D.standNear(p, 2.0, c.x, c.z, 0.12);
         D._p = p;
@@ -534,7 +647,7 @@
         if (Math.abs(t - 0.8) < 0.009) D.interact('cabin-stove');
       },
     },
-    // The emergency broadcast on the station radio.
+    // The forecast on the station radio: a storm watch for tomorrow night.
     broadcast1: {
       session: 'story',
       frames: 330,
@@ -543,15 +656,14 @@
         const p = D.interactionPos('cabin-radio');
         D.standNear(p, 2.3, c.x, c.z, 0.12);
         D._p = p;
-        D.interact('cabin-radio');
-        await D.advance(0.2);
+        await D.advance(0.1);
       },
       frame(D, t) {
         const a = D.faceAngles(D._p.x, D._p.y, D._p.z);
         D.look(a.yaw + 0.06 * Math.sin(t * 0.4), a.pitch + 0.04, 2);
       },
     },
-    // "Your pickup is cancelled"... and the station goes dark.
+    // Dispatch: Relay Three is down, aircraft grounded while the storms go through.
     broadcast2: {
       session: 'story',
       frames: 480,
@@ -563,56 +675,42 @@
         D.look(a.yaw - 0.04 * Math.sin(t * 0.35), a.pitch + 0.1, 2);
       },
     },
-    // (setup) Stock the cabin for the night, then let the storm come in.
-    prep_night: {
-      session: 'story',
-      frames: 0,
-      async setup() {
-        const g = G();
-        await D.advanceUntil(() => g.mission.completed.has('broadcast'), 30);
-        await D.advance(3);
-        D.silence();
-        for (const id of ['map@', 'fuse@', 'food@cabin']) D.act(id);
-        D.drop('compass');
-        D.act('woodpile', { dist: 1.6 });
-        D.act('cabin-stove', { from: [D.cabin().x, D.cabin().z], dist: 1.4 });
-        D.act('woodpile', { dist: 1.6 });
-        D.act('cabin-stove', { from: [D.cabin().x, D.cabin().z], dist: 1.4 });
-        D.act('woodpile', { dist: 1.6 });
-        // Into the evening: dusk, and the full blizzard.
-        const to = 16 * 60 + 10 - g.env.time;
-        if (to > 0) {
-          g.env.skip(to);
-          g.mission.passTime(to / 60);
-        }
-        await D.advance(1);
-        D.silence();
-      },
-    },
-    // Out into the blizzard with the flashlight, to the woodpile.
-    blizzard: {
+    // At dusk: a hare in the snare.
+    hare: {
       session: 'story',
       frames: 330,
       async setup() {
         const g = G();
-        const w = D.interactionPos('woodpile');
-        const c = D.cabin();
-        // Start between the cabin and the woodpile, a few metres out, facing the pile.
-        const dx = w.x - c.x, dz = w.z - c.z, L = Math.hypot(dx, dz);
-        const sx = w.x - (dx / L) * 7, sz = w.z - (dz / L) * 7;
-        D.place(sx, sz, Math.atan2(-(w.x - sx), -(w.z - sz)), -0.1);
-        D._w = [sx, sz, w];
-        if (!g.inventory.flashlightOn) g.toggleTool('flashlight');
+        await D.advance(12);
+        D.silence();
+        for (let i = 0; i < 3; i++) {
+          D.act('woodpile', { dist: 1.6 });
+          D.act('cabin-stove', { from: [D.cabin().x, D.cabin().z], dist: 1.4 });
+        }
+        const to = 16 * 60 + 30 - g.env.time;
+        if (to > 0) {
+          g.env.skip(to);
+          g.mission.passTime(to / 60);
+        }
+        D.heal();
+        const sn = g.mission.bush.snares.reduce((a, b) => (D._run && a.pos.distanceTo(D._run) < b.pos.distanceTo(D._run) ? a : b));
+        // Recording only: the filmed snare holds a hare (in play, most snares catch within a few hours).
+        if (sn.catchAt > g.env.time) sn.catchAt = g.env.time - 1;
+        D._sn = sn;
+        const p = sn.pos;
+        const yaw0 = Math.atan2(p.x - D.cabin().x, p.z - D.cabin().z);
+        const x = p.x + Math.sin(yaw0) * 5.5, z = p.z + Math.cos(yaw0) * 5.5;
+        D._w = [[x, z], [p.x, p.z]];
+        D.place(x, z, Math.atan2(-(p.x - x), -(p.z - z)), -0.3);
         await D.advance(0.5);
+        D.silence();
       },
       frame(D, t) {
-        const [sx, sz, w] = D._w;
-        if (t < 4.6) D.walk([[sx, sz], [w.x, w.z]], { ahead: 4, pitch: -0.05, rate: 1.6, stopAt: 2.6 });
-        else {
-          D.keys();
-          const a = D.faceAngles(w.x, w.y, w.z);
-          D.look(a.yaw + 0.6, 0.02, 1.2);
-        }
+        const p = D._sn.pos;
+        if (t < 3.4) D.walk(D._w, { ahead: 2, pitch: -0.3, rate: 1.4, stopAt: 2.2 });
+        else D.keys();
+        D.aimAt(p.x, p.y + 0.15, p.z, 2.5);
+        if (Math.abs(t - 3.9) < 0.009) D.interact(D._sn.id ?? 'snare-');
       },
       after() {
         D.keys();
@@ -620,18 +718,40 @@
         if (g.inventory.flashlightOn) g.toggleTool('flashlight');
       },
     },
-    // Night in the cabin: the stove glowing, bedding down.
-    bed: {
+    // Dinner: the hare cooked through on the stove, then eaten.
+    cook: {
       session: 'story',
       frames: 330,
       async setup() {
         const g = G();
+        D.silence();
         const c = D.cabin();
-        D.act('cabin-stove', { from: [c.x, c.z], dist: 1.4 });
+        const p = D.interactionPos('stove-cook');
+        if (!p) throw new Error('nothing to cook: ' + [...g.inventory.items.keys()].join(','));
+        D.standNear(p, 1.6, c.x, c.z, 0.05);
+        D._p = p;
+        await D.advance(0.3);
+      },
+      frame(D, t) {
+        const g = G();
+        const a = D.faceAngles(D._p.x, D._p.y, D._p.z);
+        D.look(a.yaw, a.pitch + (t > 2.8 ? 0.25 * smooth((t - 2.8) / 0.8) : 0), 3);
+        if (Math.abs(t - 0.5) < 0.009) D.interact('stove-cook');
+        if (Math.abs(t - 3.4) < 0.009) g.mission.useItem('cooked-hare');
+      },
+    },
+    // Night falls: bedding down on the bunk.
+    bed: {
+      session: 'story',
+      frames: 330,
+      async setup() {
+        const c = D.cabin();
+        await D.advance(1.5);
+        D.silence();
         const b = D.interactionPos('cabin-bed');
         D.standNear(b, 2.3, c.x, c.z, 0.3);
         D._b = b;
-        D.silence();
+        D.heal();
         await D.advance(0.5);
       },
       frame(D, t) {
@@ -640,71 +760,21 @@
         if (Math.abs(t - 0.8) < 0.009) D.interact('cabin-bed');
       },
     },
-    // Morning: the generator, dug out, a new plug, fuel from the old camp, and it starts.
-    generator: {
-      session: 'story',
-      frames: 240,
-      async setup() {
-        const g = G();
-        await D.advance(3);
-        D.silence();
-        D.act('station-gen', { dist: 1.8 });
-        D.act('station-gen', { dist: 1.8 });
-        await D.advance(2);
-        D.act('sparkplug@');
-        D.act('station-gen', { dist: 1.8 });
-        await D.advance(2);
-        D.drop('axe'); // picked up again below, after the fuel is poured
-        D.act('fuel@camp-crate');
-        D.act('station-gen', { dist: 1.8 });
-        await D.advance(2);
-        D.silence();
-        const gp = D.interactionPos('station-gen');
-        const c = D.cabin();
-        D.standNear(gp, 2.4, gp.x + 1, gp.z + 3, 0.12);
-        D._gp = gp;
-        await D.advance(0.5);
-      },
-      frame(D, t) {
-        const a = D.faceAngles(D._gp.x, D._gp.y, D._gp.z);
-        D.look(a.yaw, a.pitch + 0.12, 2);
-        if (Math.abs(t - 1.0) < 0.009) D.interact('station-gen');
-      },
-    },
-    // The radio again: Dispatch can be heard, but cannot hear you.
-    dispatch: {
-      session: 'story',
-      frames: 360,
-      async setup() {
-        const g = G();
-        await D.advanceUntil(() => g.mission.station.power, 10);
-        await D.advance(1);
-        const c = D.cabin();
-        const p = D.interactionPos('cabin-radio');
-        D.standNear(p, 2.2, c.x, c.z, 0.1);
-        D._p = p;
-        D.silence();
-        D.interact('cabin-radio');
-        await D.advance(10.2);
-      },
-      frame(D, t) {
-        const a = D.faceAngles(D._p.x, D._p.y, D._p.z);
-        D.look(a.yaw + 0.05 * Math.sin(t * 0.5), a.pitch + 0.1, 2);
-      },
-    },
-    // The map, with the player and the objective marked.
+    /* ---------------------------------------------------------------- Day 2 */
+    // First light on day two: the map the pilot handed over, Relay Tower 3 marked across the river.
     map: {
       session: 'story',
       frames: 210,
       async setup() {
         const g = G();
+        await D.advanceUntil(() => g.state === 'playing', 20);
         await D.advance(4);
-        // Day two, past midday: low sun.
-        const to = 12 * 60 + 15 - (g.env.time % 1440);
+        const to = 24 * 60 + 10 * 60 + 50 - g.env.time;
         if (to > 0) {
           g.env.skip(to);
           g.mission.passTime(to / 60);
         }
+        D.act('fuse@');
         D.heal();
         D.lighten(['water', 'flashlight', 'axe', 'fuse', 'map']);
         D.silence();
@@ -723,7 +793,6 @@
       session: 'story',
       frames: 720,
       async setup() {
-        const g = G();
         await D.advance(0.5);
         if (G().modals.current) G().modals.close();
         D.give('axe');
@@ -741,7 +810,6 @@
       },
       frame(D, t) {
         const [tx, tz] = D._tree;
-        const g = G();
         if (t < 0.6) D.aimAt(tx, D.h(tx, tz) + 1.4, tz, 8);
         else if (t < 3.2) D.aimAt(tx, D.h(tx, tz) + 1.4 + 2.0 * smooth((t - 2.4) / 0.8), tz, 2.5);
         if (Math.abs(t - 0.5) < 0.009) D.interact('tree-work');
@@ -791,75 +859,29 @@
         }
       },
     },
-    // Rig a handline at the old bridge and cross.
-    bridge: {
-      session: 'story',
-      frames: 420,
-      async setup() {
-        const g = G();
-        await D.advance(1);
-        D.heal();
-        D.lighten(['water', 'flashlight', 'fuse']);
-        for (const id of ['rope@', 'flare@']) D.act(id);
-        D.act('fuel@camp-table');
-        D.drop('compass');
-        await D.advance(1);
-        const B = D.L('bridge');
-        await D.hop([[-18, 14], [B.x - 14, B.z + 2]]);
-        D.act('bridge-sign');
-        await D.advance(1);
-        D.act('bridge-anchor');
-        await D.advanceUntil(() => !g.modals.current && g.state === 'playing', 20);
-        await D.advance(1.5);
-        D.silence();
-        const i = g.world.structures.bridgeInfo;
-        D._b = { s: [i.start.x, i.start.z], e: [i.end.x, i.end.z] };
-        const s = D._b.s, e = D._b.e;
-        const ux = (e[0] - s[0]), uz = (e[1] - s[1]);
-        const L = Math.hypot(ux, uz);
-        D.place(s[0] - (ux / L) * 2.5, s[1] - (uz / L) * 2.5, Math.atan2(-ux, -uz), -0.05);
-        await D.advance(0.3);
-      },
-      frame(D, t) {
-        const { s, e } = D._b;
-        const ux = (e[0] - s[0]), uz = (e[1] - s[1]);
-        G().input.keys.delete('ShiftLeft');
-        D.walk([[s[0] - ux * 0.1, s[1] - uz * 0.1], [e[0] + ux * 0.4, e[1] + uz * 0.4]], { ahead: 6, pitch: -0.12 + 0.04 * Math.sin(t * 0.7), rate: 2 });
-      },
-      after() {
-        D.keys();
-      },
-    },
-    // The relay tower: the climb up the ridge to it.
-    tower_walk: {
-      session: 'story',
-      frames: 360,
-      async setup() {
-        const g = G();
-        await D.advance(1);
-        await D.hop([[G().player.position.x, G().player.position.z], [104, -96], [94, -110], [112, -122], [132, -130], [140, -133]], 6);
-        D.heal();
-        D.silence();
-        D._p = [[132, -130], [150, -138]];
-        D.place(134, -131, Math.atan2(-(150 - 134), -(-138 + 131)), 0.1);
-        await D.advance(0.4);
-      },
-      frame(D, t) {
-        D.walk(D._p, { ahead: 8, pitch: 0, rate: 1.6, stopAt: 5 });
-        const tp = D.interactionPos('tower-panel');
-        if (tp) D.aimAt(tp.x, tp.y + 10, tp.z, 2.5);
-      },
-      after() {
-        D.keys();
-      },
-    },
-    // The panel: fuse, fuel, pull-start, breaker, channel, message.
+    // The repair: fuse, spark plug, fuel, pull-start, breaker, channel, the distress call.
     panel: {
       session: 'story',
       frames: 900,
       async setup() {
         const g = G();
-        await D.hop([[G().player.position.x, G().player.position.z], [146, -138]], 3);
+        await D.advance(1);
+        D.heal();
+        D.lighten(['water', 'flashlight', 'fuse']);
+        D.act('sparkplug@');
+        D.act('fuel@camp-crate');
+        D.act('flare@');
+        D.drop('sparkplug', 1); // one plug is enough
+        const i = g.world.structures.bridgeInfo;
+        const B = D.L('bridge');
+        await D.hop([[-18, 14], [B.x - 14, B.z + 2], [i.start.x, i.start.z], [i.end.x, i.end.z], [104, -96], [94, -110], [112, -122], [132, -130], [146, -138]], 5);
+        // Mid-afternoon: the sky has clouded over and the first flakes are coming.
+        const to = 24 * 60 + 14 * 60 + 40 - g.env.time;
+        if (to > 0) {
+          g.env.skip(to);
+          g.mission.passTime(to / 60);
+        }
+        D.heal();
         D.silence();
         const p = D.interactionPos('tower-panel');
         D.standNear(p, 1.3, p.x - 3, p.z + 2, 0);
@@ -869,55 +891,168 @@
       },
       frame(D, t) {
         const step = (at, fn) => Math.abs(t - at) < 0.009 && fn();
-        step(0.8, () => D.clickButton('Install 30A fuse'));
-        step(1.9, () => D.clickButton('Pour in the fuel can'));
-        step(3.0, () => D.clickButton(/Pull starter cord/));
-        step(3.9, () => D.clickButton(/Pull again/));
-        step(4.8, () => D.clickButton(/Pull again/));
-        step(6.0, () => D.clickButton('Close main breaker'));
-        step(7.0, () => [...document.querySelectorAll('.modal.tower .dial button')].find((b) => b.textContent.trim() === '4').click());
-        step(8.0, () => D.clickButton('Lock channel'));
-        step(9.0, () => D.clickButton('Relay Tower 3, east ridge'));
-        step(9.9, () => {
+        step(0.8, () => D.clickButton('Install the 30A fuse'));
+        step(1.6, () => D.clickButton('Fit the spark plug'));
+        step(2.4, () => D.clickButton('Pour in the fuel can'));
+        step(3.4, () => D.clickButton(/Pull starter cord/));
+        step(4.3, () => D.clickButton(/Pull again/));
+        step(5.2, () => D.clickButton(/Pull again/));
+        step(6.2, () => D.clickButton('Close main breaker'));
+        step(7.2, () => [...document.querySelectorAll('.modal.tower .dial button')].find((b) => b.textContent.trim() === '4').click());
+        step(8.2, () => D.clickButton('Lock channel'));
+        step(9.2, () => D.clickButton('Relay Tower 3, east ridge'));
+        step(10.1, () => {
           const s = G().survival;
           const inj = s.health < 70, cold = s.warmth < 50 || s.wetness > 50 || s.frost > 50;
           if (inj) D.clickButton('Injured');
           if (cold) D.clickButton('Cold and wet');
           if (!inj && !cold) D.clickButton('No injuries, warm');
         });
-        step(10.9, () => D.clickButton('Request evacuation'));
+        step(11.0, () => D.clickButton('Request evacuation'));
         step(12.4, () => D.clickButton('Hold to transmit'));
       },
     },
-    // (setup) Step away; the second night in the relay hut; the morning; the crew takes off.
-    night2: {
+    // Out of the hut: Dispatch copies, but nothing can fly through the front tonight.
+    dispatch: {
       session: 'story',
-      frames: 0,
+      frames: 600,
       async setup() {
         const g = G();
-        await D.advance(2);
-        D.heal();
+        await D.advance(0.5);
         try { D.clickButton('Step away'); } catch {}
-        await D.advance(1);
-        if (g.mission.heliPhase === 'grounded') {
-          for (let i = 0; i < 3 && /^Rest/.test(g.interactions.list.find((x) => x.id === 'hut-wait').prompt()); i++) { D.interact('hut-wait'); await D.advance(2.5); await D.advanceUntil(() => g.state === 'playing', 30); }
-          D.interact('hut-wait');
-          await D.advanceUntil(() => g.state === 'playing' && !g.modals.current, 30);
-          await D.advance(3);
-          g.env.skip(21);
-        }
-        await D.advanceUntil(() => g.mission.heliPhase === 'inbound', 60);
-        D.silence();
+        await D.advance(0.3);
+        const T = D.L('tower');
+        const c = D.L('cabin');
+        const yaw = Math.atan2(-(c.x - T.x), -(c.z - T.z));
+        const [x, z] = D.clearSpot(T.x, T.z, 9, yaw + Math.PI);
+        D.place(x, z, yaw, 0.04);
+        D._yaw = yaw;
+        await D.advance(0.2);
+      },
+      frame(D, t) {
+        D.look(D._yaw + 0.25 * Math.sin(t * 0.12), 0.04, 1);
       },
     },
-    // Ridge Meadow: the helicopter comes over, the flare goes up.
+    // Night two: the blizzard, out to the last of the woodpile by flashlight.
+    blizzard: {
+      session: 'story',
+      frames: 330,
+      async setup() {
+        const g = G();
+        const i = g.world.structures.bridgeInfo;
+        await D.advance(10);
+        await D.hop([[G().player.position.x, G().player.position.z], [132, -130], [112, -122], [94, -110], [104, -96], [i.end.x, i.end.z], [i.start.x, i.start.z], [-18, 14], [-60, 50]], 5);
+        const to = 24 * 60 + 17 * 60 + 40 - g.env.time;
+        if (to > 0) {
+          g.env.skip(to);
+          g.mission.passTime(to / 60);
+        }
+        D.heal();
+        await D.advance(1);
+        D.silence();
+        const w = D.interactionPos('woodpile');
+        if (!w) throw new Error('woodpile is empty');
+        const c = D.cabin();
+        // Start between the cabin and the woodpile, a few metres out, facing the pile.
+        const dx = w.x - c.x, dz = w.z - c.z, L = Math.hypot(dx, dz);
+        const sx = w.x - (dx / L) * 7, sz = w.z - (dz / L) * 7;
+        D.place(sx, sz, Math.atan2(-(w.x - sx), -(w.z - sz)), -0.1);
+        D._w = [sx, sz, w];
+        if (!g.inventory.flashlightOn) g.toggleTool('flashlight');
+        await D.advance(0.5);
+      },
+      frame(D, t) {
+        const [sx, sz, w] = D._w;
+        if (t < 4.6) D.walk([[sx, sz], [w.x, w.z]], { ahead: 4, pitch: -0.05, rate: 1.6, stopAt: 2.6 });
+        else {
+          D.keys();
+          const a = D.faceAngles(w.x, w.y, w.z);
+          D.look(a.yaw + 0.6, 0.02, 1.2);
+        }
+      },
+      after() {
+        D.keys();
+        const g = G();
+        if (g.inventory.flashlightOn) g.toggleTool('flashlight');
+      },
+    },
+    // Riding out the storm: the stove fed, the bunk.
+    bed2: {
+      session: 'story',
+      frames: 240,
+      async setup() {
+        const g = G();
+        const c = D.cabin();
+        D.lighten(['water', 'flashlight', 'flare', 'food']);
+        D.act('woodpile', { dist: 1.6 });
+        D.act('cabin-stove', { from: [c.x, c.z], dist: 1.4 });
+        // Recording only: firewood from the felled snag for the rest of the night.
+        D.give('firewood', 3);
+        D.act('cabin-stove', { from: [c.x, c.z], dist: 1.4 });
+        D.give('food', 2);
+        g.mission.useItem('food');
+        const b = D.interactionPos('cabin-bed');
+        D.standNear(b, 2.3, c.x, c.z, 0.3);
+        D._b = b;
+        D.heal();
+        D.silence();
+        await D.advance(0.5);
+      },
+      frame(D, t) {
+        const a = D.faceAngles(D._b.x, D._b.y, D._b.z);
+        D.look(a.yaw, a.pitch + 0.3, 2);
+        if (Math.abs(t - 0.8) < 0.009) D.interact('cabin-bed');
+      },
+    },
+    /* ---------------------------------------------------------------- Day 3 */
+    // The morning after: Dispatch on the radio with the extraction coordinates.
+    coords: {
+      session: 'story',
+      frames: 720,
+      async setup() {
+        const g = G();
+        await D.advanceUntil(() => g.state === 'playing', 20);
+        const c = D.cabin();
+        const p = D.interactionPos('cabin-radio');
+        D.standNear(p, 2.2, c.x, c.z, 0.1);
+        D._p = p;
+      },
+      frame(D, t) {
+        const a = D.faceAngles(D._p.x, D._p.y, D._p.z);
+        D.look(a.yaw + 0.05 * Math.sin(t * 0.5), a.pitch + 0.1, 2);
+      },
+    },
+    // Out along the Station Trail in fresh snow, to the Landing Clearing.
+    evac_walk: {
+      session: 'story',
+      frames: 420,
+      async setup() {
+        const g = G();
+        D.heal();
+        D.silence();
+        // The crew takes off 25 minutes after the call.
+        g.env.skip(24);
+        await D.advance(1);
+        D.silence();
+        D.place(-80, 70, Math.atan2(-(-98 + 80), -(92 - 70)), -0.04);
+        await D.advance(0.3);
+      },
+      frame(D) {
+        D.walk([[-80, 70], [-86, 76], [-98, 92], [-110, 104], [-122, 120], [-125, 124], [-140, 140]], { ahead: 7 });
+      },
+      after() {
+        D.keys();
+      },
+    },
+    // The Landing Clearing: the helicopter comes over, the flare goes up.
     flare: {
       session: 'story',
       frames: 600,
       async setup() {
         const g = G();
-        const M = D.L('meadow');
-        await D.hop([[G().player.position.x, G().player.position.z], [M.x, M.z]], 8);
+        await D.advanceUntil(() => g.mission.heliPhase === 'inbound', 120);
+        const lz = D.L('lz');
+        await D.hop([[G().player.position.x, G().player.position.z], [lz.x + 8, lz.z - 6]], 6);
         D.heal();
         g.mission.debugSkipHeli?.();
         await D.advanceUntil(() => g.mission.heliPhase === 'circling', 120);
@@ -931,7 +1066,7 @@
         if (Math.abs(t - 2.5) < 0.009) g.mission.useItem('flare');
       },
     },
-    // It lands in the meadow.
+    // It lands where it dropped you off.
     landing: {
       session: 'story',
       frames: 480,
@@ -1174,5 +1309,5 @@
       },
     },
   };
-  window.SHOT_ORDER = ['est_aurora', 'est_forest', 'est_valley', 'est_tower', 'heli_approach', 'heli_seat', 'deploy', 'gear', 'trail', 'cabin_arrive', 'stove', 'broadcast1', 'broadcast2', 'prep_night', 'blizzard', 'bed', 'generator', 'dispatch', 'map', 'fell', 'fire', 'bridge', 'tower_walk', 'panel', 'night2', 'flare', 'landing', 'outro', 'moose', 'rifle', 'bear', 'bear_down'];
+  window.SHOT_ORDER = ['est_aurora', 'est_forest', 'est_valley', 'est_tower', 'heli_approach', 'heli_seat', 'deploy', 'gear', 'trail', 'cabin_arrive', 'stove', 'broadcast1', 'broadcast2', 'snare', 'hare', 'cook', 'bed', 'map', 'bridge', 'tower_walk', 'inspect', 'fell', 'fire', 'panel', 'dispatch', 'blizzard', 'bed2', 'coords', 'evac_walk', 'flare', 'landing', 'outro', 'moose', 'rifle', 'bear', 'bear_down'];
 })();
