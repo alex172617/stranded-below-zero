@@ -62,8 +62,9 @@ The browser scripts use Playwright with the installed Chrome (`channel: 'chrome'
 | Move / look | W A S D / mouse (click the scene to capture the mouse) |
 | Sprint / crouch (keep still: play dead) / jump | Shift / C or Ctrl / Space |
 | Interact | E |
-| Pack slots: select an item, press again to use it (flashlight, compass, map and rifle act at once) | 1 – 9 |
-| Drop the selected item (Shift: the whole stack) | Q |
+| Pack slots: take an item in hand, press again to use it (flashlight, compass, map and rifle act at once). You hold one item at a time | 1 – 9 |
+| Put away the item in your hand | X |
+| Drop the item in your hand (Shift: the whole stack) | Q |
 | Map (no "you are here" marker) | M |
 | Compass | G |
 | Flashlight | F |
@@ -79,7 +80,7 @@ The browser scripts use Playwright with the installed Chrome (`channel: 'chrome'
 | Wetness | Falling snow without a shell, deep snow, wading, sweating while sprinting warm | The stove, a heated room, dry base layers | Insulation |
 | Frostbite risk | Severe wind chill; fastest with bare hands, faster with gloves than mittens or with no hat | Shelter, hand warmers, getting out of the wind | Health damage at 100 |
 | Energy / hydration | Food (two ration bars in all: one you arrive with, one on the cabin shelf; snared hare or hunted meat, cooked, is how you get through two nights); water (melted snow or treated river water) | Time, effort, deep snow, and more in the cold | Below 35 energy the body makes less heat and loses more; health when empty; overnight recovery |
-| Pack | Nine slots; identical items stack up to a per-item limit (two armloads of firewood, one fuel can, two loads of meat, twenty cartridges a slot); clothing being worn takes none. 25 kg at most, clothes and kit included | Q drops the selected item (Shift+Q the slot's stack) | A full or too-heavy pack refuses new items, and says which; over 14 kg you slow down, from 10% to 30% at the limit |
+| Pack | Nine slots; identical items stack up to a per-item limit (two armloads of firewood, one fuel can, two loads of meat, twenty cartridges a slot); clothing being worn takes none. 25 kg at most, clothes and kit included | Q drops the item in your hand (Shift+Q the stack) | A full or too-heavy pack refuses new items, and says which; over 14 kg you slow down, from 10% to 30% at the limit |
 | Stove fuel | Firewood: about 4 game hours per armload, from the woodpile outside or felled dead spruce | Burns on the game clock | How warm the cabin stays, and how the night goes |
 | Campfire | Matches and tinder, kindling (dead twigs, by hand) and firewood (fell a dead spruce with the hatchet), on a base of green poles cut from a young spruce | About 1.5 game hours per armload; faster in wind and snow. Without a pole base it sinks into the snow and dies in minutes | Warms and dries you within a few meters, much less in wind. Melts snow in the camp-stove pot and cooks food |
 | Chopping | Felling a dead spruce | Opening the parka and pacing the work keeps you dry; working fast zipped up soaks your layers in sweat | Wetness, energy |

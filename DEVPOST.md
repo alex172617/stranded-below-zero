@@ -17,7 +17,7 @@
 ## How to try it (for judges)
 
 - Open the link in desktop Chrome. No login or install; the first load downloads about 50 MB. Click New Expedition, then Begin (the name is filled in).
-- Controls: WASD to move, mouse to look, E to interact, 1–9 for the pack, M for the map, Esc to pause. Pause → Objective shows the whole road home; How to Play lists every control.
+- Controls: WASD to move, mouse to look, E to interact, 1–9 to take an item in hand (press again to use it), Q to drop it, X to put it away, M for the map, Esc to pause. Pause → Objective shows the whole road home; How to Play lists every control.
 - A full run takes a while. Pause → **Save and Quit** keeps your place, and Continue on the main menu resumes it.
 - The quickest look at the assessment: on a new run, light the camp stove inside the cabin and leave it burning at bedtime. The run ends as Lost and the assessment explains carbon monoxide with its CDC source.
 
