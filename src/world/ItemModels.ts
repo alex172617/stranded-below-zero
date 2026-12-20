@@ -56,6 +56,18 @@ function labelTexture(text: string, bg: string, fg: string): THREE.CanvasTexture
   return t;
 }
 
+/** A prop built by a Python script in headless Blender (scripts/blender/items.py): a clone of its root node, casting shadows. */
+async function blenderProp(assets: Assets, file: string): Promise<THREE.Object3D | null> {
+  const gl = await assets.gltf(file);
+  const model = gl?.scene.getObjectByName(file);
+  if (!model) return null;
+  const s = model.clone(true);
+  s.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
+  });
+  return s;
+}
+
 export async function makeItemModel(id: string, assets: Assets): Promise<THREE.Object3D> {
   const g = new THREE.Group();
   switch (id) {
@@ -107,6 +119,13 @@ export async function makeItemModel(id: string, assets: Assets): Promise<THREE.O
       break;
     }
     case 'water': {
+      // Insulated steel water bottle (scripts/blender/items.py), standing on y = 0.
+      const bp = await blenderProp(assets, 'water_bottle');
+      if (bp) {
+        g.add(bp);
+        break;
+      }
+      // Fallback if the model fails to load.
       const bottle = mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.22, 16), std(0x506a76, 0.25, 0.6), 0, 0.11, 0);
       const cap = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 12), std(0x1c1c1c, 0.5), 0, 0.235, 0);
       g.add(bottle, cap);
@@ -275,6 +294,13 @@ export async function makeItemModel(id: string, assets: Assets): Promise<THREE.O
       break;
     }
     case 'campstove': {
+      // Canister camp stove with its pot (scripts/blender/items.py), standing on y = 0.
+      const bp = await blenderProp(assets, 'camp_stove');
+      if (bp) {
+        g.add(bp);
+        break;
+      }
+      // Fallback if the model fails to load.
       const steel = std(0x9aa0a6, 0.35, 0.8);
       const can = mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.1, 18), std(0x2f5f9a, 0.4, 0.3), 0, 0.05, 0);
       const burner = mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.04, 14), steel, 0, 0.12, 0);
@@ -314,6 +340,13 @@ export async function makeItemModel(id: string, assets: Assets): Promise<THREE.O
       break;
     }
     case 'fuel': {
+      // Red steel jerry can (scripts/blender/items.py), standing upright on y = 0.
+      const bp = await blenderProp(assets, 'fuel_can');
+      if (bp) {
+        g.add(bp);
+        break;
+      }
+      // Fallback if the model fails to load.
       // Red steel jerry can, standing upright (about 0.35 × 0.47 × 0.17 m).
       const red = std(0x8e2a20, 0.55, 0.35);
       const body = mesh(new THREE.BoxGeometry(0.35, 0.42, 0.17), red, 0, 0.21, 0);
@@ -381,6 +414,13 @@ export async function makeItemModel(id: string, assets: Assets): Promise<THREE.O
       break;
     }
     case 'meat': {
+      // Meat in a cloth game bag (scripts/blender/items.py), lying on y = 0.
+      const bp = await blenderProp(assets, 'meat_bag');
+      if (bp) {
+        g.add(bp);
+        break;
+      }
+      // Fallback if the model fails to load.
       // Meat wrapped in a game bag: off-white cloth, stained.
       const bag = mesh(new THREE.SphereGeometry(0.13, 14, 10), std(0xc8bfae, 0.95), 0, 0.08, 0);
       bag.scale.set(1.3, 0.6, 0.9);
@@ -390,6 +430,13 @@ export async function makeItemModel(id: string, assets: Assets): Promise<THREE.O
       break;
     }
     case 'cooked-meat': {
+      // A cooked piece of meat (scripts/blender/items.py), lying on y = 0.
+      const bp = await blenderProp(assets, 'cooked_meat');
+      if (bp) {
+        g.add(bp);
+        break;
+      }
+      // Fallback if the model fails to load.
       const m = mesh(new THREE.SphereGeometry(0.08, 12, 8), std(0x5a3220, 0.6), 0, 0.045, 0);
       m.scale.set(1.4, 0.55, 1);
       g.add(m);

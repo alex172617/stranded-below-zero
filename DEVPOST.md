@@ -16,7 +16,7 @@
 
 ## How to try it (for judges)
 
-- Open the link in desktop Chrome. No login or install; the first load downloads about 50 MB. Click New Expedition, then Begin (the name is filled in).
+- Open the link in desktop Chrome. No login or install; the first load downloads about 53 MB. Click New Expedition, then Begin (the name is filled in).
 - Controls: WASD to move, mouse to look, E to interact, 1–9 to take an item in hand (press again to use it), Q to drop it, X to put it away, M for the map, Esc to pause. Pause → Objective shows the whole road home; How to Play lists every control.
 - A full run takes a while. Pause → **Save and Quit** keeps your place, and Continue on the main menu resumes it.
 - The quickest look at the assessment: on a new run, light the camp stove inside the cabin and leave it burning at bedtime. The run ends as Lost and the assessment explains carbon monoxide with its CDC source.
@@ -65,7 +65,7 @@ Below Zero is built on STRANDED, a wilderness survival simulator the author star
 - Snow is a shader injected into every material: it settles on upward-facing surfaces and is masked out of building interiors. Terrain snow has packed trails, drifts and glints. Falling snow is GPU billboards with wind drift. The blizzard is whiteout fog plus a howling wind synthesized with Web Audio.
 - The survival model, Decision Engine and evaluators are plain, deterministic TypeScript, covered by unit tests.
 - Automated headless-Chrome playthroughs run three routes (careful, mixed, risky) from the main menu to the assessment; 67 unit tests cover the survival model, the Decision Engine, carrying limits and saves.
-- Models that are not CC0 scans (the helicopter, moose, caribou, grizzly, hare, the first-person hands, the generator, the bunk, the hatchet, the rifle) are built by Python scripts in headless Blender, not by generative AI.
+- Models that are not CC0 scans (the helicopter, moose, caribou, grizzly, hare, the first-person hands, the generator, the bunk, the hatchet, the rifle, the water bottle, camp stove, fuel can and meat) are built by Python scripts in headless Blender, not by generative AI.
 - Progress saves in the browser each morning, at each chapter and on Save and Quit; nothing is sent anywhere.
 - Hosted as static files on Cloudflare Pages.
 - On first launch, a graphics preset is chosen from the GPU and CPU: ordinary laptops start on a lighter setting, and high-end GPUs start on Ultra (full native resolution, longer view distance, denser forest).
@@ -88,7 +88,7 @@ One of the biggest things I learned throughout this project was how to connect B
 
 ## Built with
 
-three.js, TypeScript, Vite, Vitest, Playwright, Web Audio API, Poly Haven (CC0 assets), Blender (headless, scripted: the helicopter, the animals, the first-person hands, the generator, the bunk, the hatchet and the rifle), Cloudflare Pages (hosting)
+three.js, TypeScript, Vite, Vitest, Playwright, Web Audio API, Poly Haven (CC0 assets), Blender (headless, scripted: the helicopter, the animals, the first-person hands, the generator, the bunk, the hatchet, the rifle and the field items), Cloudflare Pages (hosting)
 
 ## Disclaimer
 
