@@ -20,14 +20,14 @@ export const EDIT = [
   // Arrival and deployment
   ['heli_approach', 0, 330],
   ['heli_seat', 0, 260],
-  ['deploy', 60, 600],
+  ['deploy', 60, 480],
   ['gear', 0, 240],
   // Exploration and the emergency
-  ['trail', 0, 420],
+  ['trail', 0, 360],
   ['cabin_arrive', 0, 240],
   ['stove', 0, 240],
   ['broadcast1', 0, 300],
-  ['broadcast2', 0, 480],
+  ['broadcast2', 0, 360],
   // The storm night and the morning
   ['blizzard', 0, 300],
   ['bed', 0, 300],
@@ -35,19 +35,21 @@ export const EDIT = [
   ['dispatch', 0, 360],
   // Day two: mechanics
   ['map', 0, 210],
-  ['fell', 60, 420],
-  ['fire', 60, 420],
+  ['fell', 60, 360],
+  ['fire', 60, 360],
   // Survival and the wild
-  ['moose', 120, 540],
+  ['moose', 60, 540],
   ['bridge', 0, 390],
-  ['rifle', 0, 540],
-  ['bear', 90, 300],
+  ['rifle', 60, 560],
+  ['bear', 150, 600],
+  ['bear_down', 60, 700],
   // The relay tower
   ['tower_walk', 0, 330],
-  ['panel', 30, 810],
-  ['est_tower', 0, 360],
+  ['panel', 30, 330],
+  ['panel', 690, 810],
+  ['est_tower', 0, 300],
   // Rescue
-  ['flare', 0, 600],
+  ['flare', 0, 540],
   ['landing', 0, 480],
   ['outro', 0, 640],
 ];

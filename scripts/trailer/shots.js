@@ -979,6 +979,7 @@
         await D.advance(4);
         // Recording only: no field-guide cards over the wildlife shots.
         g.mission.fieldGuide = () => {};
+        g.hud.guideEl.classList.add('hidden');
         g.env.time = 11 * 60 + 30;
         g.env.setPreset('clear', true);
         await D.advance(1);
@@ -1033,7 +1034,10 @@
         D.give('rifle');
         D.give('ammo', 3);
         const herd = g.mission.wild.animals.filter((a) => a.kind === 'caribou');
-        const [x, z, yaw0] = D._lzView;
+        // The landing clearing, facing the way with the clearest ground (and terrain line of sight) for 50 m.
+        const lz = D.L('lz');
+        const x = lz.x, z = lz.z;
+        const yaw0 = D.openYaw(x, z, 52);
         D.place(x, z, yaw0, 0);
         D.heal();
         const fx = -Math.sin(yaw0), fz = -Math.cos(yaw0);
@@ -1050,6 +1054,7 @@
           a.yaw = yaw0 + Math.PI / 2 + (i % 2 ? 0.2 : -0.2);
         });
         D._c = herd[2];
+        g.hud.guideEl.classList.add('hidden');
         const v = g.mission.wild.hitShape(herd[2]).vital;
         const a = D.faceAngles(v.x, v.y, v.z);
         g.player.yaw = a.yaw;
@@ -1067,8 +1072,11 @@
         if (t > 2.9 && t < 7.2) D.keys('MouseRight', ...(breath ? ['ShiftLeft'] : []));
         else D.keys();
         if (t < 6.4) {
+          // Aim behind the shoulder, correcting for the rifle's sway the way a steady shooter does.
           const v = g.mission.wild.hitShape(c).vital;
-          D.aimAt(v.x, v.y, v.z, t > 4 ? 8 : 2.5);
+          const a = D.faceAngles(v.x, v.y, v.z);
+          const off = g.player.viewOffset;
+          D.look(a.yaw - off.yaw, a.pitch - off.pitch, t > 4 ? 10 : 2.5);
         }
         if (Math.abs(t - 6.4) < 0.009) D.press('MouseLeft');
       },
