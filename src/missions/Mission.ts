@@ -686,7 +686,7 @@ export class Mission {
         if (!this.completed.has('cabin') && !this.flags.leftLz && !(inv.wearing('parka') && inv.wearing('hat') && inv.handwear() !== 'bare')) {
           text = 'Put on the winter gear from the supply crate';
           hint = 'The crate is here in the landing clearing';
-          steps = [step('Parka', inv.wearing('parka')), step('Wool hat', inv.wearing('hat')), step('Gloves', inv.handwear() !== 'bare'), step('Flashlight', inv.has('flashlight'), '(optional)')];
+          steps = [step('Parka', inv.wearing('parka')), step('Wool hat', inv.wearing('hat')), step('Gloves', inv.handwear() !== 'bare')];
         } else if (!this.completed.has('cabin')) {
           text = 'Follow the Station Trail to the ranger cabin';
           hint = 'The packed trail with red-topped marker stakes, leaving the clearing to the northeast';
@@ -712,9 +712,8 @@ export class Mission {
             step('Water', s.hydration >= 55 || inv.water.liters >= 0.5, '(melt snow on the stove)'),
             step('Eat', s.energy >= 55, inv.has('food') ? '(ration bars in your pack)' : '(ration bars on the cabin shelf)'),
             step('Dry clothes', s.wetness < 30, '(change into the dry base layers)'),
-            step('Emergency blanket', inv.has('blanket'), '(optional, on the crate in the cabin)'),
+            step('Sleep on the bunk until morning', false, this.restIsOvernight() ? '(the bunk just inside the door, on the right: walk up to it and press E)' : '(once it is dark: the bunk just inside the door, on the right, E)'),
           ];
-          hint = 'Then sleep on the bunk until morning';
         }
         break;
       case 2:
@@ -777,8 +776,9 @@ export class Mission {
             step('Eat', s.energy >= 55, '(cook meat or hare, or a ration bar)'),
             step('Water', s.hydration >= 55 || inv.water.liters >= 0.5, '(melt snow on a stove)'),
             step('Dry clothes', s.wetness < 30),
+            step('Sleep until morning', false, this.restIsOvernight() ? '(the cabin bunk, just inside the door on the right, E; or wait it out in the relay hut, by the control panel)' : '(once it is dark: the cabin bunk, or the relay hut, E)'),
           ];
-          hint = 'Then sleep until morning, and be at Ridge Meadow when the rotors come';
+          hint = 'Then be at Ridge Meadow when the rotors come';
         } else if (this.heli === 'grounded') {
           text = g.env.grounded() ? 'Shelter until the storm clears' : 'Stay sheltered until daylight';
           hint = 'The helicopter cannot fly yet. The equipment hut and the cabin are shelter';
