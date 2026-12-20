@@ -346,6 +346,19 @@ export async function makeItemModel(id: string, assets: Assets): Promise<THREE.O
       break;
     }
     case 'rifle': {
+      // The rifle built in Blender (scripts/blender/rifle.py), in the RIFLE model space below:
+      // muzzle toward +x, top +y, bolt handle on +z, the grip cap at y = 0.
+      const gl = await assets.gltf('rifle');
+      const model = gl?.scene.getObjectByName('rifle');
+      if (model) {
+        const s = model.clone(true);
+        s.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
+        });
+        g.add(s);
+        break;
+      }
+      // Fallback if the model fails to load: the rifle built from primitives.
       g.add(rifleModel());
       break;
     }

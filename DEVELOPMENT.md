@@ -212,7 +212,7 @@ Players can change it in Settings.
 - The station generator uses a CC0 scanned model; the relay hut generator details are built from primitives in code.
 - The hands are generated, not sculpted or scanned: the glove and mitten read well at viewmodel distance, but the bare hand (seen only before the crate) has no creases, veins or modelled nails. Poses are procedural (no hand-keyed animation); the grip solver only knows each item's simple contact shape, so an irregular item can show a small gap. The map is held in both hands only for the half second before the map screen opens.
 - Animals are scripted Blender models with simple looping animations. They are not photoreal, do not avoid each other, and walk through small obstacles. A shot animal falls by rolling onto its side (no death animation or ragdoll); the carcass does not change as it is butchered.
-- The rifle is a procedural model with a scope overlay, not a modelled scope view. There is no bullet drop, wind drift or penetration: a shot is a straight line to 300 m. Hit points, sway and bleeding are game values.
+- The rifle is a Blender-scripted model (`scripts/blender/rifle.py`); aiming uses a scope overlay, not a modelled scope view. There is no bullet drop, wind drift or penetration: a shot is a straight line to 300 m. Hit points, sway and bleeding are game values.
 - The grizzly's attack is shown as damage and a red flash with the bear in front of you; there is no attack animation beyond its head-down pose.
 - The game does not show how to make a snare or a fire lay in detail, and it does not cover Alaska hunting or trapping rules (outside an emergency, hunting needs a license and follows seasons and bag limits).
 
