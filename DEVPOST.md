@@ -8,6 +8,17 @@
 
 **Play it:** https://stranded-below-zero.pages.dev (desktop browser with WebGL2, keyboard and mouse).
 
+**Code:** [GitHub repository link: make the repository public, or share it as the rules require, before submitting]
+
+**Video:** [YouTube link, 3–5 minutes]
+
+## How to try it (for judges)
+
+- Open the link in desktop Chrome. No login or install; the first load downloads about 50 MB. Click New Expedition, then Begin (the name is filled in).
+- Controls: WASD to move, mouse to look, E to interact, 1–9 for the pack, M for the map, Esc to pause. Pause → Objective shows the whole road home; How to Play lists every control.
+- A full run takes a while. Pause → **Save and Quit** keeps your place, and Continue on the main menu resumes it.
+- The quickest look at the assessment: on a new run, light the camp stove inside the cabin and leave it burning at bedtime. The run ends as Lost and the assessment explains carbon monoxide with its CDC source.
+
 ## Inspiration
 
 Winter emergencies are usually not one dramatic moment. They are a chain of ordinary decisions: whether to put the hat on now, whether to bring in more firewood before dark, whether to run a camp stove indoors because it is cold. Agencies like the CDC, the National Weather Service, Ready.gov and the Red Cross publish clear guidance, but reading a list is different from choosing under pressure. We wanted a game where those choices have consequences you feel, followed by a debrief that explains each one and links to the official guidance.
@@ -21,7 +32,8 @@ A helicopter drops you at a remote research station in the Alaska backcountry in
 - get water by melting snow, not eating it;
 - avoid running a camp stove indoors (carbon monoxide);
 - in the morning, restart the station generator and try the radio;
-- then choose: dig in and survive until day 4 for the welfare flight Dispatch promises, cross a half-frozen river to repair the relay and call for help, or repair an old snowmachine and ride out on your own (rated risky, because nobody knows your route).
+- then choose your way out, as a decision the game puts to you: dig in and survive until day 4 for the welfare flight Dispatch promises, cross a half-frozen river to repair the relay and call for help, or repair an old snowmachine and ride out on your own (rated risky, because nobody knows your route). The objectives and the map follow your plan, and you can change it from the pause menu;
+- keep yourself fed and warm: the station has little food, so fell dead spruce for firewood, set snares and hunt with the station rifle, and cook the meat through.
 
 The survival systems are connected and shown plainly on the HUD:
 - body heat depends on wind chill (the NWS formula), clothing insulation and wetness;
@@ -47,7 +59,10 @@ Below Zero is built on the author's earlier project, STRANDED, a wilderness surv
 - The world is an Alaskan valley: procedural boreal trees (white and black spruce, paper birch, dead spruce, willow), open muskeg, shelf ice on the river, forest that carries on past the map to the foothills, and mountain ranges out to about 11 km with rock detail shaded per pixel and haze that follows the weather. The low December sun, long twilights and aurora follow about 62° N.
 - Snow is a shader injected into every material: it settles on upward-facing surfaces and is masked out of building interiors. Terrain snow has packed trails, drifts and glints. Falling snow is GPU billboards with wind drift. The blizzard is whiteout fog plus a howling wind synthesized with Web Audio.
 - The survival model, Decision Engine and evaluators are plain, deterministic TypeScript, covered by unit tests.
-- Automated headless-Chrome playthroughs run three routes (careful, mixed, risky) from the main menu to the assessment.
+- Automated headless-Chrome playthroughs run five routes (careful, mixed, risky, sheltered, self-rescue) from the main menu to the assessment; 67 unit tests cover the survival model, the Decision Engine, carrying limits and saves.
+- Models that are not CC0 scans (the helicopter, moose, caribou, grizzly, hare, the first-person hands, the generator, the bunk, the hatchet) are built by Python scripts in headless Blender, not by generative AI.
+- Progress saves in the browser each morning, at each chapter and on Save and Quit; nothing is sent anywhere.
+- Hosted as static files on Cloudflare Pages.
 - On first launch, a graphics preset is chosen from the GPU and CPU so that ordinary laptops start on a lighter setting.
 
 ## Challenges
