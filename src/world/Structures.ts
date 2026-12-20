@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import type { Assets } from '../core/Assets';
 import type { CollisionWorld, Platform } from '../physics/Collision';
 import type { HeightField } from './Terrain';
-import { BRIDGE_Z, SIGNPOSTS, TRAILS, LANDMARKS, landmark, riverDX, riverHalfWidth, riverLevel, riverSignedDistance, riverX } from './Layout';
+import { BRIDGE_Z, SHED_RY, SIGNPOSTS, TRAILS, LANDMARKS, landmark, riverDX, riverHalfWidth, riverLevel, riverSignedDistance, riverX } from './Layout';
 import { addWetness } from '../rendering/Shared';
 import { signTexture, paperTexture } from '../rendering/ProceduralTextures';
 import { Random } from '../core/Random';
@@ -386,12 +386,13 @@ export class Structures {
   /* ------------------------------------------------------------------- Shed */
   private async shed(assets: Assets) {
     const L = landmark('shed');
+    const RY = SHED_RY; // open front toward the River Trail
     const W = 4.2;
     const D = 3.0;
     const H = 2.4;
     // The slab's top is just above the highest ground under it; it reaches below the lowest.
-    const under = new Frame(L.x, 0, L.z, 0.35, this.col, (x, z) => this.groundY(x, z)).footprint(0, 0, W / 2, D / 2);
-    const f = new Frame(L.x, Math.max(this.groundY(L.x, L.z), under.max), L.z, 0.35, this.col, (x, z) => this.groundY(x, z));
+    const under = new Frame(L.x, 0, L.z, RY, this.col, (x, z) => this.groundY(x, z)).footprint(0, 0, W / 2, D / 2);
+    const f = new Frame(L.x, Math.max(this.groundY(L.x, L.z), under.max), L.z, RY, this.col, (x, z) => this.groundY(x, z));
     const M = this.mats;
     f.pier(W, D, M.concrete, 0, 0, 0.02, { shadow: false });
     f.floor(0, 0, W / 2, D / 2, 0.02, 'shed');
@@ -424,7 +425,7 @@ export class Structures {
     this.anchor(f, 'shed-rope', -0.9, 0.96, -D / 2 + 0.5);
     this.anchor(f, 'shed-battery', 0.3, 0.96, -D / 2 + 0.5);
     this.anchor(f, 'shed-flare', 1.1, 0.96, -D / 2 + 0.5);
-    this.shelters.push({ x: L.x, z: L.z, hx: W / 2, hz: D / 2, ry: 0.35, y0: f.oy, y1: f.oy + 3, name: 'shed' });
+    this.shelters.push({ x: L.x, z: L.z, hx: W / 2, hz: D / 2, ry: RY, y0: f.oy, y1: f.oy + 3, name: 'shed' });
     this.group.add(f.group);
   }
 

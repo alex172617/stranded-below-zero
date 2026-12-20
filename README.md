@@ -59,16 +59,17 @@ The browser scripts use Playwright with the installed Chrome (`channel: 'chrome'
 |---|---|
 | Move / look | W A S D / mouse (click the scene to capture the mouse) |
 | Sprint / crouch (keep still: play dead) / jump | Shift / C or Ctrl / Space |
-| Knocked down by a moose or bear: curl up or play dead / fight back (only if a bear's attack goes on) / get up once it is well away | hold C, no movement keys / left mouse / W |
+| Knocked down by a moose or bear: curl up or play dead / fight back (only if a bear's attack goes on) / get up once it is well away | hold C, no movement keys / E or left mouse / W |
 | Interact | E |
-| Pack slots: take an item in hand, press again to use it (flashlight, compass, map and rifle act at once). You hold one item at a time | 1 – 9 |
+| Pack slots: take an item in hand, the same number again puts it away (the map opens; the flashlight switches on, the compass is raised and the rifle comes up as you take them). You hold one item at a time | 1 – 9 |
+| Use the item in your hand (drink, eat, light a flare, fire the rifle...), when nothing to interact with is in focus | E |
 | Put away the item in your hand | X |
 | Drop the item in your hand (Shift: the whole stack) | Q |
 | Map (no "you are here" marker) | M |
 | Compass | G |
 | Flashlight | F |
 | Pause | Esc |
-| Rifle, once found: load / aim through the scope / fire / hold breath while aiming | R / hold right mouse / left mouse / Shift |
+| Rifle, once found: it comes up aimed through the scope while in hand. Load / aim / fire / hold breath (standing still; Shift while walking lowers it to run) | R / mouse or trackpad / E or left mouse / Shift |
 
 ## How the winter systems connect
 
@@ -84,7 +85,7 @@ The browser scripts use Playwright with the installed Chrome (`channel: 'chrome'
 | Campfire | Matches and tinder, kindling (dead twigs, by hand) and firewood (fell a dead spruce with the hatchet), on a base of green poles cut from a young spruce | About 1.5 game hours per armload; faster in wind and snow. Without a pole base it sinks into the snow and dies in minutes | Warms and dries you within a few meters, much less in wind. Melts snow in the camp-stove pot and cooks food |
 | Chopping | Felling a dead spruce | Opening the parka and pacing the work keeps you dry; working fast zipped up soaks your layers in sweat | Wetness, energy |
 | Food from snares | Snare wire set on a hare run (packed trails with tracks); checked a few game hours later | Snares do not always catch | A hare must be cooked (campfire or stove) before eating: a big energy meal |
-| Wildlife | Moose browse in the river willows, caribou graze on open ground, snowshoe hares sit on their runs, and one grizzly, disturbed from its den, roams the slopes near it | Caribou and hares run from you. A crowded moose stops feeding, lays its ears back, raises the hair on its hump and walks toward you, then charges; most charges are bluffs that pull up short. The grizzly watches you; running sets it chasing; it may follow you as you back away (stop and hold your ground) or bluff charge, stopping a few feet short before it turns away. Animals speed up and brake rather than starting and stopping dead | Run from a charging moose and get a tree between you: it soon gives up. If a moose or the bear makes contact you are knocked down. Against the moose, curl up (hold C, keep still) and it walks off; against the bear, play dead the same way and the attack ends; struggling keeps either one attacking, and if the bear's attack goes on, fight back (left click). Get up only once it is well away, or it comes back |
+| Wildlife | Moose browse in the river willows, caribou graze on open ground, snowshoe hares sit on their runs, and one grizzly, disturbed from its den, roams the slopes near it | Caribou and hares run from you. A crowded moose stops feeding, lays its ears back, raises the hair on its hump and walks toward you, then charges; most charges are bluffs that pull up short. The grizzly watches you; running sets it chasing; it may follow you as you back away (stop and hold your ground) or bluff charge, stopping a few feet short before it turns away. Animals speed up and brake rather than starting and stopping dead | Run from a charging moose and get a tree between you: it soon gives up. If a moose or the bear makes contact you are knocked down. Against the moose, curl up (hold C, keep still) and it walks off; against the bear, play dead the same way and the attack ends; struggling keeps either one attacking, and if the bear's attack goes on, fight back (E or left click). Get up only once it is well away, or it comes back |
 | Hunting | The station rifle (wall rack in the cabin, unloaded) and eight cartridges on the shelf. Aim through the scope; sway grows with cold, tiredness, mittens and moving, and holding your breath steadies it | A hit behind the front shoulder kills (the animal runs a short way first); a hit elsewhere wounds it, and it leaves a blood trail. A wounded moose close by charges; a shot grizzly charges | Butcher a carcass with the hatchet for heavy loads of raw meat; cook it through before eating. A rifle kept in the heated cabin for hours ices up outside until you work the bolt |
 | Your hands | Rigged hands: bare, then charcoal insulated gloves from the crate, or the warmer mittens from the cabin (swap from the hotbar). Fingers close around whatever you hold. Snow builds up on them outdoors | Heat melts the snow | Shown, not simulated, except that fine work (matches) takes half as long again in mittens. They tremble as body heat falls, reach toward a fire and hide when your hands are empty |
 | Relay Tower 3 | The control panel in the equipment hut: fit the fuse, the spark plug and a can of fuel, pull-start the hut generator, close the breaker, lock the emergency channel, compose the call | Nothing: its state is kept between visits | The only way to reach Dispatch. The cabin radio runs on its own battery and receives, but transmits only through the relay |
@@ -102,7 +103,7 @@ No accounts and no network calls at runtime, other than loading the game's own f
 
 **Field guide.** The first time a need matters, a card (top right) explains how to meet it: using the pack, keeping the stove fed, getting water (drinking, melting snow, treating river water), food (rations, snares, the rifle, cooking), warming up, and getting through the night. Each topic appears once per expedition.
 
-**Wildlife.** A grizzly disturbed from its den may follow you, bluff-charge or attack. If it knocks you down there is no running away: play dead (hold C, keep still) and the attack ends; if it goes on, fight back (left click). A moose that knocks you down stomps until you curl up and hold still. Either may come back if you get up while it is still close.
+**Wildlife.** A grizzly disturbed from its den may follow you, bluff-charge or attack. If it knocks you down there is no running away: play dead (hold C, keep still) and the attack ends; if it goes on, fight back (E or left click). A moose that knocks you down stomps until you curl up and hold still. Either may come back if you get up while it is still close.
 
 **Map.** The pilot hands you the station map at the drop-off. M opens it: it shows an arrow for where you are and which way you face, and a soft orange disc on the place your current objective sends you (the tower, the cabin, the shed, the camp, the Landing Clearing).
 

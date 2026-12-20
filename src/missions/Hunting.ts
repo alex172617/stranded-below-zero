@@ -104,7 +104,7 @@ export class Hunting {
     }
     const ammo = g.inventory.count('ammo');
     if (this.mag === 0) return ammo > 0 ? `Rifle ready, but unloaded. Press R to load (${ammo} cartridge${ammo === 1 ? '' : 's'}).` : 'Rifle ready, but unloaded, and you have no cartridges.';
-    return `Rifle ready · ${this.mag} in the magazine · hold right mouse to aim`;
+    return `Rifle up · ${this.mag} in the magazine · aim with the mouse or trackpad, E to shoot`;
   }
 
   /** Per frame while playing. */
@@ -148,13 +148,20 @@ export class Hunting {
         }
       }
     }
-    const want = input.down('MouseRight') && !g.player.sprinting && this.loadT < 0 && !g.hands.busy;
+    // In hand, the rifle comes up to the shoulder on its own and stays there (the
+    // mouse or trackpad aims it, E fires), so nothing has to be held down to aim.
+    // It comes down to load, while the hands are busy, and to sprint: Shift while
+    // walking lowers it so you can run; standing still, Shift holds the breath. The
+    // right button still holds it up as before (then Shift is the breath, moving or not).
+    const shift = input.down('ShiftLeft') || input.down('ShiftRight');
+    const toRun = shift && g.player.moving && !g.player.crouching && g.survival.canSprint() && !input.down('MouseRight');
+    const want = !toRun && !g.player.sprinting && this.loadT < 0 && !g.hands.busy;
     this.aim = Math.max(0, Math.min(1, this.aim + (want ? dt / 0.4 : -dt / 0.25)));
     this.cycleT = Math.max(0, this.cycleT - dt);
     this.recoil = Math.max(0, this.recoil - dt * 3.5);
 
     // Holding the breath (Shift while aiming) steadies the rifle for a few seconds.
-    const holding = this.scoped && (input.down('ShiftLeft') || input.down('ShiftRight')) && this.winded <= 0;
+    const holding = this.scoped && shift && this.winded <= 0;
     if (holding) {
       this.held += dt;
       if (this.held > 5) {
@@ -170,6 +177,11 @@ export class Hunting {
     this.applySway(holding);
 
     if (input.consume('MouseLeft')) this.pull();
+  }
+
+  /** E with the rifle in hand (and no interaction in focus): pull the trigger. */
+  trigger() {
+    if (this.carried) this.pull();
   }
 
   private relax(dt: number) {
@@ -227,7 +239,7 @@ export class Hunting {
     const g = this.g;
     if (this.loadT >= 0 || this.cycleT > 0) return;
     if (this.aim < 0.8) {
-      g.hud.notify('Bring the rifle to your shoulder first (hold right mouse). Be sure of your target.', 'info', 3500);
+      g.hud.notify('The rifle is not at your shoulder yet: stop running and let it come up. Be sure of your target.', 'info', 3500);
       return;
     }
     if (this.mag <= 0) {

@@ -51,7 +51,7 @@ export const ITEMS: Record<string, ItemDef> = {
   hare: { id: 'hare', name: 'Snowshoe Hare', description: 'A snared hare. Cook it thoroughly over a fire or on the stove before eating.', weight: 1.5, stackable: true, stack: 2 },
   'cooked-hare': { id: 'cooked-hare', name: 'Cooked Hare', description: 'Hot roast hare, cooked through. A big meal.', weight: 0.9, stackable: true, stack: 2, useLabel: 'Eat' },
   // Hunting: the station's rifle, and what it can put on the table.
-  rifle: { id: 'rifle', name: 'Hunting Rifle', description: 'Bolt-action rifle with a low-power scope and a four-round magazine. Kept unloaded. Press its number to carry it ready: hold right mouse to aim, left mouse to fire, R to load.', weight: 3.6, stackable: false, useLabel: 'Carry it ready' },
+  rifle: { id: 'rifle', name: 'Hunting Rifle', description: 'Bolt-action rifle with a low-power scope and a four-round magazine. Kept unloaded. Press its number to bring it up to your shoulder: aim with the mouse or trackpad, E to fire, R to load.', weight: 3.6, stackable: false, useLabel: 'Carry it ready' },
   ammo: { id: 'ammo', name: 'Rifle Cartridges', description: 'Loose rifle cartridges. Every round counts: there are no more at the station.', weight: 0.03, stackable: true, stack: 20 },
   meat: { id: 'meat', name: 'Raw Meat', description: 'A load of raw meat, cut from the carcass. Never eat game raw: cook it all the way through over a fire or on the stove.', weight: 2.5, stackable: true, stack: 2 },
   'cooked-meat': { id: 'cooked-meat', name: 'Cooked Meat', description: 'Meat roasted all the way through. A big meal that keeps you warm for hours.', weight: 1.5, stackable: true, stack: 2, useLabel: 'Eat' },

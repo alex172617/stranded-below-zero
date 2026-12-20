@@ -22,7 +22,7 @@
  * stop and hold your ground; a bluff charge stops a few feet short and the
  * bear turns away. If it makes contact you are knocked down: play dead (C,
  * keep still) and a defensive attack ends; struggling keeps it going; if the
- * attack goes on, fight back (left click). Move before it has left and it may
+ * attack goes on, fight back (E or left click). Move before it has left and it may
  * return. Animals can be shot with the station rifle (Hunting.ts). Distances,
  * timings and damage are game values.
  */
@@ -642,7 +642,7 @@ export class Wildlife {
    * feet before it turns away; if a brown bear makes contact, play dead (flat on
    * your stomach, hands over the back of your neck) and stay still until it
    * leaves, because moving may bring it back; in a prolonged attack, fight back.
-   * In the game: C held, not moving, is lying still; left click is fighting back.
+   * In the game: C held, not moving, is lying still; E or left click is fighting back.
    */
   private grizzly_(a: Animal, d: number, dt: number) {
     const g = this.g;
@@ -734,7 +734,7 @@ export class Wildlife {
         if (still) B.still += dt;
         else B.still = Math.max(0, B.still - dt * 2);
         // Fighting back: right when the attack goes on; early, it is struggling and keeps it attacking.
-        if (g.input.consume('MouseLeft')) {
+        if (g.input.consume('MouseLeft') || g.input.consume('KeyE')) {
           g.player.shake(0.5);
           if (a.timer > 6) {
             B.fight++;
@@ -753,7 +753,7 @@ export class Wildlife {
         }
         if (!B.prolongTold && a.timer > 6 && B.still < 1) {
           B.prolongTold = true;
-          g.hud.notify('The attack is not stopping. Fight back: hit it in the face (left click), as hard as you can.', 'alert', 6000);
+          g.hud.notify('The attack is not stopping. Fight back: hit it in the face (E or left click), as hard as you can.', 'alert', 6000);
         }
         if (B.still > 4.5) {
           if (!B.recorded) this.recordBear('played-dead');

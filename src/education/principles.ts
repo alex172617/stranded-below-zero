@@ -220,7 +220,7 @@ export const PRINCIPLES: Record<string, Principle> = {
     title: 'Meeting a bear: do not run',
     claim: 'Bears can be active in any month, and a bear disturbed in its winter den may leave it. If you meet one, face it, stand your ground and talk to it calmly, then back away slowly; if it follows, stop and hold your ground. Do not run: you cannot outrun a bear, and like a dog it chases what flees. A bear may bluff charge, coming within a few feet before it turns away. If a brown or grizzly bear makes contact, play dead: lie flat on your stomach, hands clasped behind your neck, legs spread, and stay still until it leaves; if you move and it sees or hears you, it may come back. If the attack goes on, fight back hard.',
     sources: [SRC.adfgBearCountry, SRC.npsBears, SRC.usfwsBrownBear],
-    gameNote: 'In the game, crouching and keeping still stands in for playing dead, and left click for fighting back. When the bear notices you, follows, bluffs, charges or leaves, when an attack counts as prolonged, and the injuries, are game values.',
+    gameNote: 'In the game, crouching and keeping still stands in for playing dead, and E (or left click) for fighting back. When the bear notices you, follows, bluffs, charges or leaves, when an attack counts as prolonged, and the injuries, are game values.',
   },
   'hunting-ethics': {
     id: 'hunting-ethics',

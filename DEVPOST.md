@@ -4,6 +4,8 @@
 
 **Tagline:** Survive three days and a blizzard night in the Alaska backcountry, then learn exactly which of your decisions kept you alive.
 
+**Elevator pitch:** A researcher stranded for 3 days in the Alaskan backcountry due to a broken relay tower from a blizzard. Survive the cold, hunt for food, and call for a rescue. See which decisions kept you alive.
+
 **Event:** Hackstead: Winterfest. Theme: Winter Emergency Services.
 
 **Play it:** https://stranded-below-zero.pages.dev (desktop browser with WebGL2, keyboard and mouse).

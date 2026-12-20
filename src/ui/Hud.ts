@@ -188,8 +188,16 @@ export class Hud {
     this.objText.textContent = text;
     this.objHint.textContent = hint;
     this.objWhy.textContent = why;
+    // Ticked steps gather at the top, in their order, with what is still to do below them
+    // (a step and the sub-steps indented under it move together).
+    const blocks: ObjectiveStep[][] = [];
+    for (const st of steps) {
+      if (st.sub && blocks.length) blocks[blocks.length - 1].push(st);
+      else blocks.push([st]);
+    }
+    const ordered = [...blocks.filter((b) => b[0].done), ...blocks.filter((b) => !b[0].done)].flat();
     this.objSteps.replaceChildren(
-      ...steps.map((st) =>
+      ...ordered.map((st) =>
         h('li', { class: `${st.kind ?? 'check'}${st.done ? ' done' : ''}${st.sub ? ' sub' : ''}` }, h('span', { class: 'mark' }), h('span', { class: 'label' }, st.label, st.detail ? h('span', { class: 'detail' }, ` ${st.detail}`) : '')),
       ),
     );

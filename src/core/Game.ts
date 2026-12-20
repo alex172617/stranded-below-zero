@@ -886,12 +886,12 @@ export class Game {
   }
 
   /**
-   * Number key on the hotbar. The first press takes the item in hand (putting away
-   * whatever was held; the rifle comes up ready, the flashlight switches on, the
-   * compass is raised). A second press on the item in hand uses it, so one stray key
-   * press cannot waste a flare or the first-aid kit; for the rifle, flashlight,
-   * compass and items with no use of their own, it puts the item away. The map is
-   * looked at, not carried: its key opens it.
+   * Number key on the hotbar: takes that item in hand (putting away whatever was
+   * held; the rifle comes up ready, the flashlight switches on, the compass is
+   * raised). The same number again puts it away, like X. Nothing is used by a
+   * number key: E uses the item in hand (see useHeld), so one stray key press
+   * cannot waste a flare or the first-aid kit. The map is looked at, not carried:
+   * its key opens it.
    */
   private pressHotbar(i: number) {
     const id = this.hotbarIds()[i];
@@ -899,21 +899,40 @@ export class Game {
     const def = ITEMS[id];
     this.hud.pulseSlot(i);
     if (id === 'map') return this.openMap();
-    // Everything is used from here (there is no backpack screen): a spare pair of
+    if (this.held === id) return this.putAwayHeld();
+    this.hold(id, i);
+    if (id === 'rifle' || id === 'compass') return; // the rifle says so itself; the compass shows
+    if (id === 'flashlight') return void this.hud.notify('Flashlight in hand · E or F to switch it on or off · X to put away', 'info', 3000);
+    const { label } = this.heldUse(id);
+    if (label) this.hud.notify(`${def.name} in hand: E to ${label.toLowerCase()} · Q to drop · X to put away`, 'info', 3500);
+    else this.hud.notify(`${def.name} in hand: ${def.description} (Q to drop, X to put away)`, 'info', 4000);
+  }
+
+  /** What E does with an item in hand: the action for Mission.useItem and its label (none: no use of its own). */
+  private heldUse(id: string): { label?: string; action: string } {
+    const def = ITEMS[id];
+    // Everything is used from the hand (there is no backpack screen): a spare pair of
     // gloves or mittens goes on, tablets treat the bottle, an empty bottle means snow.
     const emptyBottle = id === 'water' && this.inventory.water.liters <= 0.01;
-    const toggle = id === 'flashlight' || id === 'compass' || id === 'rifle';
-    const label = toggle ? undefined : emptyBottle ? 'Eat a handful of snow (it costs body heat)' : id === 'tablets' ? 'Treat the water in your bottle' : def.useLabel ?? (id === 'gloves' || id === 'mittens' ? 'Put them on' : undefined);
+    const label = emptyBottle ? 'Eat a handful of snow (it costs body heat)' : id === 'tablets' ? 'Treat the water in your bottle' : def?.useLabel ?? (id === 'gloves' || id === 'mittens' ? 'Put them on' : undefined);
     const action = emptyBottle ? 'eat-snow' : id === 'tablets' ? 'treat-water' : id === 'gloves' || id === 'mittens' ? `wear-${id}` : id;
-    if (this.held !== id) {
-      this.hold(id, i);
-      if (toggle) return;
-      if (label) this.hud.notify(`${def.name} in hand: press ${i + 1} again to ${label.toLowerCase()} · Q to drop · X to put away`, 'info', 3500);
-      else this.hud.notify(`${def.name} in hand: ${def.description} (Q to drop, X to put away)`, 'info', 4000);
-      return;
-    }
-    this.heldSlot = i;
-    if (!label) return this.putAwayHeld();
+    return { label, action };
+  }
+
+  /**
+   * E with no interaction in focus: use the item in hand. The rifle fires (it is up
+   * whenever it is in hand), the flashlight switches on or off, the compass and items
+   * with no use of their own do nothing; everything else is used (drink, eat, light,
+   * put on...).
+   */
+  private useHeld() {
+    const id = this.held;
+    if (!id || !this.inventory.has(id)) return;
+    if (id === 'rifle') return void this.mission?.hunt?.trigger();
+    if (id === 'flashlight') return void this.mission?.toggleFlashlight();
+    if (id === 'compass' || id === 'map') return;
+    const { label, action } = this.heldUse(id);
+    if (!label) return;
     const msg = this.mission?.useItem(action);
     if (msg) this.hud.notify(msg);
   }
@@ -1397,7 +1416,13 @@ export class Game {
     this.interactions.update(this.camera);
     const cur = this.interactions.current;
     this.hud.setPrompt(cur ? cur.prompt() : null);
-    if (this.input.consume('KeyE') && cur) this.interactions.interact();
+    // E: an interaction in focus comes first; otherwise E uses the item in hand
+    // (fires the rifle, drinks, eats...). One press does one of the two, never both.
+    // Knocked down by an animal, E is left for fighting back (Wildlife).
+    if (!this.mission?.wild?.downed && this.input.consume('KeyE')) {
+      if (cur) this.interactions.interact();
+      else this.useHeld();
+    }
     // Systems
     inv.update(dt);
     const ex = this.env.exposure();

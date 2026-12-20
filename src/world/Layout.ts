@@ -27,7 +27,8 @@ export const LANDMARKS: Landmark[] = [
   { id: 'lz', name: 'Landing Clearing', x: -150, z: 150, clearRadius: 24, triggerRadius: 30, onMap: true, description: 'Helicopter drop point.' },
   { id: 'cabin', name: 'Ranger Cabin', x: -72, z: 58, clearRadius: 17, triggerRadius: 16, onMap: true, description: 'Research station cabin with radio and stove.' },
   { id: 'camp', name: 'Abandoned Research Camp', x: -132, z: -72, clearRadius: 13, triggerRadius: 16, onMap: true, description: 'Old field camp. Supplies may remain.' },
-  { id: 'shed', name: 'Equipment Shed', x: -18, z: 14, clearRadius: 9, triggerRadius: 10, onMap: true, description: 'Storage shed for field equipment.' },
+  // Set back ~10 m east of the River Trail's bend at (-20, 18), so the trail runs past it in the open.
+  { id: 'shed', name: 'Equipment Shed', x: -12, z: 24, clearRadius: 9, triggerRadius: 10, onMap: true, description: 'Storage shed for field equipment.' },
   { id: 'bridge', name: 'Footbridge', x: 0, z: -46, clearRadius: 0, triggerRadius: 14, onMap: true, description: 'Timber footbridge over the river. Reported damaged.' },
   { id: 'ford', name: 'Gravel Bar Ford', x: 0, z: 140, clearRadius: 0, triggerRadius: 16, onMap: true, description: 'Wide, shallow gravel bar.' },
   { id: 'tower', name: 'Relay Tower 3', x: 150, z: -138, clearRadius: 14, triggerRadius: 16, onMap: true, description: 'Emergency communications relay on the east ridge.' },
@@ -97,6 +98,14 @@ export interface Trail {
 const bx = riverX(BRIDGE_Z);
 const fx = riverX(FORD_Z);
 
+/** Bend in the River Trail where the short path to the Equipment Shed branches off. */
+const SHED_JUNCTION: [number, number] = [-20, 18];
+const shedL = landmark('shed');
+/** Shed yaw: its open front faces the junction (local +Z, as Structures' Frame rotates it). */
+export const SHED_RY = Math.atan2(SHED_JUNCTION[0] - shedL.x, SHED_JUNCTION[1] - shedL.z);
+/** Where the shed path meets the shed: just outside its open front. */
+const SHED_DOOR: [number, number] = [shedL.x + 1.8 * Math.sin(SHED_RY), shedL.z + 1.8 * Math.cos(SHED_RY)];
+
 export const TRAILS: Trail[] = [
   {
     id: 'lz-cabin', name: 'Station Trail', width: 2.4,
@@ -104,7 +113,11 @@ export const TRAILS: Trail[] = [
   },
   {
     id: 'cabin-bridge', name: 'River Trail', width: 2.2,
-    points: [[-72, 58], [-56, 44], [-38, 30], [-20, 18], [-6, 2], [bx - 24, -24], [bx - 14, -40], [bx - 8, BRIDGE_Z]],
+    points: [[-72, 58], [-56, 44], [-38, 30], SHED_JUNCTION, [-6, 2], [bx - 24, -24], [bx - 14, -40], [bx - 8, BRIDGE_Z]],
+  },
+  {
+    id: 'shed-spur', name: 'Shed Path', width: 1.4,
+    points: [SHED_JUNCTION, SHED_DOOR],
   },
   {
     id: 'bridge-tower', name: 'Ridge Switchbacks', width: 2.0,
@@ -177,7 +190,8 @@ export const SIGNPOSTS: Signpost[] = [
     { text: 'LOWER TRAIL · FORD', toward: [-60, 80] },
     { text: 'OLD SURVEY PATH · CAMP', toward: [-88, 36] },
   ] },
-  { x: -14, z: 26, boards: [{ text: 'EQUIPMENT SHED', toward: [-18, 14] }, { text: 'FOOTBRIDGE  0.1 km', toward: [bx - 24, -24] }] },
+  // On the corner between the River Trail and the shed path, facing walkers coming from the cabin.
+  { x: -20.4, z: 21, boards: [{ text: 'EQUIPMENT SHED', toward: [shedL.x, shedL.z] }, { text: 'FOOTBRIDGE  0.1 km', toward: [bx - 24, -24] }] },
   { x: bx + 14, z: -52, boards: [{ text: 'RELAY TOWER 3 · RIDGE', toward: [bx + 42, -66] }] },
   { x: fx + 22, z: 128, boards: [{ text: 'RIDGE MEADOW · TOWER', toward: [96, 112] }] },
   { x: 144, z: 30, boards: [{ text: 'RELAY TOWER 3  0.2 km', toward: [150, -26] }] },
