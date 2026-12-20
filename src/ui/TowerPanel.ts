@@ -1,7 +1,7 @@
 /**
  * Relay Tower 3 control panel puzzle (fictional equipment):
  *   1. Repair: the blown main fuse, the hut generator's cracked spark plug and
- *      its dry tank (any order; the first look is the day-one inspection)
+ *      its dry tank (any order; the first look is the inspection, at first light on day two)
  *   2. Start the hut generator and close the main breaker
  *   3. Tune the relay to the station emergency channel (noted in the cabin)
  *   4. Compose and transmit a distress message

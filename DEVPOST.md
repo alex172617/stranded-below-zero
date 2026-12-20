@@ -27,11 +27,11 @@ Winter emergencies are usually not one dramatic moment. They are a chain of ordi
 
 ## What it does
 
-A helicopter drops you at a remote research station in the Alaska backcountry in December to find out why a relay tower has gone silent, with pickup in three days. That evening the radio carries a storm watch: a blizzard tomorrow night, another system behind it, and nobody can hear you while the relay is down. Your goal is to survive, get word out and get home, over three days (Establish Survival, Restore Communications, Escape) with one way home. To get there you have to:
+A helicopter drops you at a remote research station in the Alaska backcountry in December to find out why a relay tower has gone silent, with pickup in three days. That first evening the cabin radio carries a storm watch: a blizzard tomorrow night, another system behind it, and nobody can hear you while the relay is down. Your goal is to survive, get word out and get home, over three days (Establish Survival, Restore Communications, Escape) with one way home. To get there you have to:
 
 - put on the right layers and keep them dry;
-- cross a half-frozen river and inspect Relay Tower 3 on the first afternoon, before a night that lasts until after 9 a.m.;
-- make camp: light the stove, hunt (snare or rifle), cook the meat through, and get water by melting snow or treating it, not eating snow;
+- on the first afternoon, with three hours of light, put shelter and heat first: reach the cabin and light the stove, then hunt (snare or rifle), cook the meat through, and get water by melting snow or treating it, not eating snow, before a night that lasts until after 9 a.m.;
+- at first light, cross a half-frozen river and inspect Relay Tower 3 (the pilot's map marks it);
 - avoid running a camp stove indoors (carbon monoxide);
 - on day 2, fetch a fuse, a spark plug and fuel from three buildings, repair the relay and send an accurate distress call;
 - learn that the weather holds the helicopter, and prepare for the blizzard night (fuel, dry clothes, food, water);

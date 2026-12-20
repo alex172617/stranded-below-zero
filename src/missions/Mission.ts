@@ -314,7 +314,6 @@ export class Mission {
       place('gloves', 'lz-crate-c', { offset: [0, 0.1, 0] }),
       place('flashlight', 'lz-crate-b', { offset: [0, 0.1, 0] }),
       place('compass', 'lz-crate-d', { offset: [0, 0.1, 0] }),
-      place('map', 'cabin-map', { rotY: 0.2 }),
       place('fuse', 'cabin-fuse'),
       place('tablets', 'cabin-tablets', { count: 3 }),
       place('campstove', 'cabin-tablets', { offset: [-0.45, 0, 0], rotY: 0 }),
@@ -538,11 +537,14 @@ export class Mission {
     this.setChapter(0);
     this.g.inventory.add('water', 1, 'start');
     this.g.inventory.add('food', 1, 'start');
+    // The pilot hands you the station map before you get out: the way to the tower is on it.
+    this.g.inventory.add('map', 1, 'start');
     this.discover('lz');
-    this.say('Pilot', 'That clearing is you. Relay Three is up on the east ridge, across the river: Dispatch lost it four days ago. Have a look at it while there is light.', 7000, 'radio', 2);
-    this.say('Pilot', 'Winter gear is in the crate: put it on now, not when you are cold. The ranger cabin is your base. Back for you right here in three days.', 7000, 'radio', 10);
+    this.say('Pilot', 'That clearing is you. Winter gear is in the crate: put it on now, not when you are cold. The ranger cabin is up the trail: get yourself set up there before dark.', 7500, 'radio', 2);
+    this.say('Pilot', 'Relay Three is on the east ridge, across the river: Dispatch lost it four days ago. Look at it at first light; it is all on that map I gave you. Back for you right here in three days.', 8500, 'radio', 10.5);
+    this.messageTimers.push(window.setTimeout(() => this.g.hud.notify('Topographic map in your pack · press M to read it', 'info', 6000), 4000));
     this.messageTimers.push(window.setTimeout(() => {
-      if (!this.flags.leftLz) this.thought(this.flags.crateChecked ? 'The tower first, while it is light. Then the cabin.' : 'Gear up at the crate first.', 4500);
+      if (!this.flags.leftLz) this.thought(this.flags.crateChecked ? 'The cabin, and a fire, before dark.' : 'Gear up at the crate first.', 4500);
     }, 19000));
   }
 
@@ -732,13 +734,13 @@ export class Mission {
     };
     const findTower = () => {
       text = 'Find Relay Tower 3 and see what is wrong';
-      why = this.chapter === 0 ? 'Dispatch lost the relay four days ago. Darkness comes before five.' : '';
+      why = this.flags.stormArrived ? 'Nobody can hear you until the relay is back.' : 'Nobody can hear you until the relay is back, and the blizzard arrives tonight. Find out what it needs.';
       steps = [
         step('Cross the river', this.crossedSide === 'east', '(the footbridge is rotten mid-span: rope for a handline is in the Equipment Shed; or wade the ford downstream)'),
         step('Climb to Relay Tower 3', this.completed.has('tower'), '(the east ridge, up the Ridge Switchbacks)'),
         step('Inspect the relay control panel', false, '(inside the equipment hut at the foot of the tower)'),
       ];
-      hint = this.crossedSide === 'east' ? '' : 'The Station Trail to the cabin, then the footbridge path past the Equipment Shed';
+      hint = this.crossedSide === 'east' ? 'Your map (M) marks the tower' : 'Your map (M) marks the tower: the Station Trail to the cabin, then the footbridge path past the Equipment Shed';
     };
     const gearOn = inv.wearing('parka') && inv.wearing('hat') && inv.handwear() !== 'bare';
     if (this.chapter === 0 && !this.flags.leftLz && !gearOn) {
@@ -768,21 +770,29 @@ export class Mission {
         step('Signal flare', inv.has('flare'), '(the shelf in the Equipment Shed)'),
         step('Walk to the Landing Clearing', this.completed.has('evac'), '(where you were dropped off, southwest of the cabin)'),
       ];
-    } else if (!this.flags.inspected) {
-      findTower();
+    } else if (this.chapter === 0 && !t.transmitted && !this.completed.has('fire')) {
+      // Day 1, first things first: out of the cold, and a fire.
+      text = 'Get to the ranger cabin and get warm';
+      why = `About ${Math.max(0, Math.round(g.env.minutesUntilDark() / 60))} hours of light left, at ${Math.round(g.env.airTemperature())} °C. Shelter and heat first.`;
+      steps = [
+        step('Reach the ranger cabin', this.completed.has('cabin'), '(the Station Trail, northeast from the clearing)'),
+        step('Light the wood stove', false, this.woodbox > 0 || inv.has('firewood') ? '(inside the cabin)' : '(fetch firewood from the woodpile by the door)'),
+      ];
     } else if (this.chapter === 0 && !t.transmitted) {
-      text = 'Make camp at the ranger cabin';
-      why = 'The relay needs parts and daylight. Tonight: warmth, food, water.';
+      text = 'Make camp for the night';
+      why = 'The relay can wait for daylight. Tonight: water, food, firewood.';
       const fuelHours = this.stoveLit ? this.stoveFuel + (this.woodbox + inv.count('firewood')) * LOAD_HOURS : 0;
       const hours = this.hoursUntilMorning();
       steps = [
-        step('Light the cabin stove', this.completed.has('fire'), this.woodbox > 0 || inv.has('firewood') ? '(the wood stove inside the cabin)' : '(fetch firewood from the woodpile by the door)'),
+        step('Keep the stove burning', this.stoveLit, '(it has gone out: light it again)'),
+        step('Collect and purify water', this.flags.waterMade, '(melt snow in the pot on the stove, or treat river water with a tablet)'),
         step('Hunt: a hare from a snare, or game with the station rifle', this.completed.has('hunt'), '(snare wire in the Equipment Shed, set on a hare run; the rifle and cartridges are in the cabin)'),
         step('Cook it and eat it', this.flags.ateGame, '(on the cabin stove, or a campfire)'),
-        step('Collect and purify water', this.flags.waterMade, '(melt snow in the pot on the stove, or treat river water with a tablet)'),
         step(`Firewood to last until morning: ${Math.floor(fuelHours)} of ${Math.ceil(hours)} h`, this.stoveLit && fuelHours >= hours, `(${this.woodpile > 0 ? `${this.woodpile} armloads left on the woodpile by the door` : 'fell a grey, barkless dead spruce with the hatchet'})`),
         bunk(false),
       ];
+    } else if (!this.flags.inspected) {
+      findTower();
     } else if (!t.transmitted) {
       text = 'Repair Relay Tower 3 and call for help';
       why = this.flags.stormArrived ? 'Nobody can hear you until the relay is back.' : 'Nobody can hear you until the relay is back. The blizzard arrives tonight.';
@@ -856,8 +866,8 @@ export class Mission {
     const gearOn = inv.wearing('parka') && inv.wearing('hat') && inv.handwear() !== 'bare';
     if (this.chapter === 0 && !this.flags.leftLz && !gearOn) return at('lz', 'Supply crate');
     if (this.flags.coordsGiven || (this.heli !== 'none' && this.heli !== 'grounded')) return at('lz', 'Landing Clearing: extraction');
-    if (!this.flags.inspected) return at('tower');
     if (this.chapter === 0 && !t.transmitted) return at('cabin');
+    if (!this.flags.inspected) return at('tower');
     if (!t.transmitted) {
       if (!inv.has('fuse') && !t.fuse) return at('cabin', 'Ranger Cabin: spare fuse');
       if (!inv.has('sparkplug') && !t.plug) return at('shed', 'Equipment Shed: spark plug');
@@ -876,9 +886,10 @@ export class Mission {
     const add = (label: string, done: boolean, detail?: string) => steps.push({ label, detail, state: mark(done, steps) });
     const has = (id: string) => this.g.inventory.has(id);
     add('Day 1: put on the winter gear from the crate', c.has('cabin') || this.flags.leftLz);
-    add('Day 1: find Relay Tower 3 and see what is broken', this.flags.inspected, 'across the river on the east ridge');
-    add('Day 1: make camp at the cabin', c.has('fire') && c.has('dinner') && c.has('water'), 'light the stove, hunt and cook game, collect and purify water');
+    add('Day 1: get to the ranger cabin and light the stove', c.has('fire'));
+    add('Day 1: make camp', c.has('water') && c.has('dinner'), 'purified water, game hunted, cooked and eaten, firewood for the night');
     add('Day 1: get through the first night', c.has('night'));
+    add('Day 2: at first light, find Relay Tower 3 and see what is broken', this.flags.inspected, 'across the river on the east ridge');
     add('Day 2: bring the fuse, a spark plug and a can of fuel to the tower', (has('fuse') || t.fuse) && (has('sparkplug') || t.plug) && (has('fuel') || t.fuelled), 'the cabin shelf, the Equipment Shed, the Research Camp');
     add('Day 2: repair the relay and send the distress call', t.transmitted);
     add('Day 2: prepare for the blizzard and get through the night', c.has('blizzard'));
@@ -1280,7 +1291,7 @@ export class Mission {
       g.screens.setFade(0, 2.0);
       g.resumeFromModal();
       if (wake === EXTRACT_WAKE) this.say('You', warmthEnd > 60 ? 'The wind has dropped. Everything is buried, but the storm has passed.' : 'I made it through. Barely. The storm has passed.', 4500, 'thought', 1.5);
-      else if (wake === WAKE_TIME) this.say('You', warmthEnd > 60 ? 'Clear and still. Today the relay, before the storm.' : 'I barely slept. So cold. Today the relay, before the storm.', 4500, 'thought', 1.5);
+      else if (wake === WAKE_TIME) this.say('You', warmthEnd > 60 ? 'Clear and still. The tower at first light, before the storm.' : 'I barely slept. So cold. The tower at first light, before the storm.', 4500, 'thought', 1.5);
       else this.say('You', 'Morning.', 2500, 'thought', 1.5);
     }, 1300);
   }
@@ -1550,8 +1561,8 @@ export class Mission {
       this.flags.inspected = true;
       this.complete('tower');
       this.complete('inspect');
-      if (!this.tower.transmitted && this.chapter === 0)
-        this.messageTimers.push(window.setTimeout(() => this.thought('Fuse blown, plug cracked, tank dry. Spare fuse on the cabin shelf, plugs in the shed, fuel at the old camp. Not today: it will be dark by five. Camp first.', 8000), 600));
+      if (!this.tower.transmitted)
+        this.messageTimers.push(window.setTimeout(() => this.thought('Fuse blown, plug cracked, tank dry. The station notes: a spare fuse on the cabin shelf, plugs in the shed, fuel at the old camp.', 7000), 600));
     }
     const el = buildTowerPanel(this.tower, {
       hasFuse: () => g.inventory.has('fuse'),
@@ -1955,7 +1966,7 @@ export class Mission {
       case 'cabin':
         this.flags.cabinVisited = true;
         this.complete('cabin');
-        if (this.chapter === 0 && !this.completed.has('fire')) this.say('You', this.flags.inspected ? 'The cabin. Get the stove going.' : 'The cabin. The tower first, while there is light? Or the stove.', 3500, 'thought', 0.5);
+        if (this.chapter === 0 && !this.completed.has('fire')) this.say('You', 'The cabin. Get the stove going.', 3000, 'thought', 0.5);
         // Day 1 evening: the radio comes alive on its own after dark.
         if (this.chapter === 0 && g.env.lightLevel() !== 'day' && !this.flags.broadcastStarted) this.messageTimers.push(window.setTimeout(() => this.startBroadcast(), 6000));
         this.refreshObjective();

@@ -96,7 +96,7 @@ export class Screens {
     const resumable = this.expeditions().find((e) => this.checkpointFor(e.id));
     const items = [
       resumable
-        ? h('button', { class: 'btn continue', onclick: () => { this.closePanel(); this.onContinue(resumable.id); } }, `Continue: ${resumable.name}`, h('span', { class: 'sub' }, this.checkpointFor(resumable.id) ?? ''))
+        ? h('button', { class: 'btn continue', onclick: () => { this.closePanel(); this.onContinue(resumable.id); } }, `Continue: ${resumable.name}`)
         : null,
       h('button', { class: 'btn', 'data-panel': 'new', onclick: () => this.showNewExpedition() }, 'New Expedition'),
       this.expeditions().length ? h('button', { class: 'btn', 'data-panel': 'replay', onclick: () => this.showReplay() }, 'Replay Expedition') : null,
@@ -345,7 +345,7 @@ export class Screens {
       h('div', { class: 'keys' }, ...k('W A S D', 'Move'), ...k('Mouse', 'Look'), ...k('Shift', 'Sprint (uses stamina)'), ...k('Space', 'Jump'), ...k('C', 'Crouch (keep still: play dead)'), ...k('Left mouse', 'Fire the rifle; on the ground, fight back if a bear attack goes on'), ...k('E', 'Interact'), ...k('F', 'Flashlight'), ...k('1 – 9', 'Take an item in hand; press again to use it (everything you carry is here)'), ...k('X', 'Put away what you hold'), ...k('Q', 'Drop the item in your hand (Shift: the stack)'), ...k('M', 'Map (once found)'), ...k('G', 'Raise compass'), ...k('Esc', 'Pause')),
       h('p', { style: 'font-size:12px;color:var(--muted)' }, 'The rifle (once found): press its slot number to carry it ready, R to load, hold right mouse to aim through the scope, left mouse to fire. Hold Shift while aiming to hold your breath and steady it.'),
       h('h2', { class: 'section' }, 'Your situation'),
-      h('p', {}, 'Survive three days, get word out, and get out safely. Day 1: find Relay Tower 3 across the river and learn what is broken, then make camp at the ranger cabin: fire, game you hunt and cook, purified water, and the first night. Day 2: fetch the fuse, a spark plug and fuel, repair the relay and send a distress call; the weather holds the helicopter, so get ready for the blizzard that night. Day 3: hear the extraction coordinates, walk to the Landing Clearing, signal the helicopter with a flare and climb aboard.'),
+      h('p', {}, 'Survive three days, get word out, and get out safely. Day 1: shelter and heat first, at the ranger cabin and its stove; then purified water, game you hunt and cook, firewood, and the first night. Day 2: at first light, find Relay Tower 3 across the river (it is on your map, M) and learn what is broken; fetch the fuse, a spark plug and fuel, repair the relay and send a distress call; the weather holds the helicopter, so get ready for the blizzard that night. Day 3: hear the extraction coordinates, walk to the Landing Clearing, signal the helicopter with a flare and climb aboard.'),
       h('p', {}, 'There are no markers in the world. Use trail signs, landmarks and your compass; once you find the map (M), it shows where you are, which way you face, and circles where your objective sends you. Whiteout snow hides the trail; deep snow off it is slow and tiring.'),
       h('h2', { class: 'section' }, 'Staying alive'),
       h('ul', { class: 'howto-list' },

@@ -206,7 +206,7 @@ export class Game {
       }
     };
     this.mapRenderer = new MapRenderer(this.world.hf);
-    // Print the map now: the 3D map sheet (on the cabin table, in your hands) carries the same print.
+    // Print the map now: the 3D map sheet in your hands carries the same print.
     this.mapRenderer.baseMap(1000);
     // Winter: settle snow on every outdoor material, but never inside buildings.
     snowAll(this.world.group);
