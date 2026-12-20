@@ -1,7 +1,7 @@
 /**
  * Renderer setup: WebGL2, physically based lighting, ACES tone mapping,
  * soft shadows, restrained post-processing (subtle bloom, color grade,
- * vignette, grain) and a sky-derived image-based lighting environment.
+ * vignette) and a sky-derived image-based lighting environment.
  */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -21,7 +21,6 @@ const GradeShader = {
     uCold: { value: 0 },
     uDamage: { value: 0 },
     uFade: { value: 0 },
-    uGrain: { value: 0.035 },
     uSaturation: { value: 0.92 },
     uLowHealth: { value: 0 },
     uFrost: { value: 0 },
@@ -29,7 +28,7 @@ const GradeShader = {
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse; uniform float uTime; uniform float uVignette; uniform float uCold;
-    uniform float uDamage; uniform float uFade; uniform float uGrain; uniform float uSaturation; uniform float uLowHealth; uniform float uFrost;
+    uniform float uDamage; uniform float uFade; uniform float uSaturation; uniform float uLowHealth; uniform float uFrost;
     varying vec2 vUv;
     float rand(vec2 co){ return fract(sin(dot(co, vec2(12.9898,78.233))) * 43758.5453); }
     void main() {
@@ -51,7 +50,6 @@ const GradeShader = {
         float edge = smoothstep(0.62 - uFrost * 0.3, 0.95, length(d * vec2(1.0, 1.25)) + (cr - 0.5) * 0.18);
         c.rgb = mix(c.rgb, vec3(0.78, 0.85, 0.94) * (0.75 + 0.35 * cr), edge * uFrost * 0.85);
       }
-      c.rgb += (rand(vUv * 731.0 + fract(uTime)) - 0.5) * uGrain;
       c.rgb *= 1.0 - uFade;
       gl_FragColor = c;
     }`,
@@ -60,10 +58,11 @@ const GradeShader = {
 /**
  * Most physical pixels each preset renders (window size × pixel ratio). A
  * Retina/HiDPI window at full device resolution is 4× the pixels of a standard
- * one; past these budgets the frame is rendered smaller and scaled up, which
- * costs little sharpness on such screens and halves the GPU load on High.
+ * one; past these budgets the frame is rendered smaller and scaled up. High
+ * covers a full-resolution 1080p window or a laptop Retina screen at about 85%;
+ * Ultra always renders at the display's full resolution (up to 2× pixel ratio).
  */
-const PIXEL_BUDGET: Record<string, number> = { low: 1.6e6, medium: 2.4e6, high: 3.2e6, ultra: 4.6e6 };
+const PIXEL_BUDGET: Record<string, number> = { low: 1.6e6, medium: 2.6e6, high: 4.4e6, ultra: Infinity };
 /** Lowest dynamic resolution factor (of the budgeted resolution). */
 const DYN_MIN = 0.72;
 

@@ -95,7 +95,6 @@ export class Hunting {
   toggle(): string | null {
     const g = this.g;
     if (!g.inventory.has('rifle')) return null;
-    if (this.m.station?.riding) return 'Not while driving.';
     this.carried = !this.carried;
     this.loadT = -1;
     if (!this.carried) return 'Rifle slung on your back.';
@@ -125,7 +124,7 @@ export class Hunting {
         this.warmHours = 0;
       } else if (!g.sheltered) this.warmHours = Math.max(0, this.warmHours - (dt * GAME_MINUTES_PER_SECOND) / 60);
     }
-    if (this.carried && (!inv.has('rifle') || this.m.station?.riding)) this.carried = false;
+    if (this.carried && !inv.has('rifle')) this.carried = false;
     if (!this.carried) {
       this.aim = Math.max(0, this.aim - dt / 0.25);
       this.relax(dt);

@@ -25,15 +25,18 @@ Winter emergencies are usually not one dramatic moment. They are a chain of ordi
 
 ## What it does
 
-A helicopter drops you at a remote research station in the Alaska backcountry in December, with pickup in three days. Then an emergency broadcast: a severe blizzard is arriving early, the pickup is cancelled, and the station's power and radio go dead. Your goal is to survive, establish communication and arrange a safe evacuation, in five chapters (The Drop, The Warning, Cut Off, The Last Signal, Extraction) with four endings: Rescued, Sheltered, Self-Rescue and Lost. To get home you have to:
+A helicopter drops you at a remote research station in the Alaska backcountry in December, with pickup in three days. Then an emergency broadcast: a severe blizzard is arriving early, the pickup is cancelled, and the station's power and radio go dead. Your goal is to survive, establish communication and arrange a safe evacuation, in five chapters (The Drop, The Warning, Cut Off, The Last Signal, Extraction) and one way home. To get there you have to:
 
 - put on the right layers and keep them dry;
 - shelter when the blizzard hits, and prepare the cabin for a night that lasts until after 9 a.m. (fuel, dry clothes, food, water);
 - get water by melting snow, not eating it;
 - avoid running a camp stove indoors (carbon monoxide);
 - in the morning, restart the station generator and try the radio;
-- then choose your way out, as a decision the game puts to you: dig in and survive until day 4 for the welfare flight Dispatch promises, cross a half-frozen river to repair the relay and call for help, or repair an old snowmachine and ride out on your own (rated risky, because nobody knows your route). The objectives and the map follow your plan, and you can change it from the pause menu;
-- keep yourself fed and warm: the station has little food, so fell dead spruce for firewood, set snares and hunt with the station rifle, and cook the meat through.
+- learn that Dispatch can be heard but cannot hear you: the relay tower is down, so nobody knows you need help;
+- cross a half-frozen river, repair Relay Tower 3 and send an accurate distress call;
+- survive a second night when weather holds the helicopter, then signal it with a flare at Ridge Meadow;
+- keep yourself fed and warm along the way: the station has little food, so fell dead spruce for firewood, set snares and hunt with the station rifle, and cook the meat through. A field guide card explains each need (water, food, heat, sleep) the first time it matters;
+- handle wildlife: a grizzly disturbed from its den may bluff-charge or attack. Playing dead works best; you can break free and run, but the assessment explains why that is the poor choice.
 
 The survival systems are connected and shown plainly on the HUD:
 - body heat depends on wind chill (the NWS formula), clothing insulation and wetness;
@@ -41,7 +44,7 @@ The survival systems are connected and shown plainly on the HUD:
 - frostbite risk rises faster without a hat, and fastest with bare hands (mittens protect better than gloves, but are clumsier);
 - stove fuel burns on the game clock.
 
-A **Decision Engine** records 23 kinds of decisions and judges each one in context: weather, wind chill, daylight, your condition, your gear and your location.
+A **Decision Engine** records 24 kinds of decisions and judges each one in context: weather, wind chill, daylight, your condition, your gear and your location.
 
 At the end, a **Survival Assessment** gives you:
 - a **preparedness score out of 100**, broken down by area;
@@ -59,11 +62,11 @@ Below Zero is built on STRANDED, a wilderness survival simulator the author star
 - The world is an Alaskan valley: procedural boreal trees (white and black spruce, paper birch, dead spruce, willow), open muskeg, shelf ice on the river, forest that carries on past the map to the foothills, and mountain ranges out to about 11 km with rock detail shaded per pixel and haze that follows the weather. The low December sun, long twilights and aurora follow about 62° N.
 - Snow is a shader injected into every material: it settles on upward-facing surfaces and is masked out of building interiors. Terrain snow has packed trails, drifts and glints. Falling snow is GPU billboards with wind drift. The blizzard is whiteout fog plus a howling wind synthesized with Web Audio.
 - The survival model, Decision Engine and evaluators are plain, deterministic TypeScript, covered by unit tests.
-- Automated headless-Chrome playthroughs run five routes (careful, mixed, risky, sheltered, self-rescue) from the main menu to the assessment; 67 unit tests cover the survival model, the Decision Engine, carrying limits and saves.
+- Automated headless-Chrome playthroughs run three routes (careful, mixed, risky) from the main menu to the assessment; 67 unit tests cover the survival model, the Decision Engine, carrying limits and saves.
 - Models that are not CC0 scans (the helicopter, moose, caribou, grizzly, hare, the first-person hands, the generator, the bunk, the hatchet) are built by Python scripts in headless Blender, not by generative AI.
 - Progress saves in the browser each morning, at each chapter and on Save and Quit; nothing is sent anywhere.
 - Hosted as static files on Cloudflare Pages.
-- On first launch, a graphics preset is chosen from the GPU and CPU so that ordinary laptops start on a lighter setting.
+- On first launch, a graphics preset is chosen from the GPU and CPU: ordinary laptops start on a lighter setting, and high-end GPUs start on Ultra (full native resolution, longer view distance, denser forest).
 
 ## Challenges
 

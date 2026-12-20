@@ -33,7 +33,7 @@ export const PRESETS: Record<Preset, Omit<GraphicsSettings, 'preset'>> = {
   low: { resolutionScale: 0.7, shadowQuality: 0, renderDistance: 180, vegetationDensity: 0.45, postProcessing: false, antialias: false },
   medium: { resolutionScale: 0.85, shadowQuality: 1, renderDistance: 260, vegetationDensity: 0.7, postProcessing: true, antialias: false },
   high: { resolutionScale: 1, shadowQuality: 2, renderDistance: 340, vegetationDensity: 0.9, postProcessing: true, antialias: true },
-  ultra: { resolutionScale: 1, shadowQuality: 3, renderDistance: 420, vegetationDensity: 1.15, postProcessing: true, antialias: true },
+  ultra: { resolutionScale: 1, shadowQuality: 3, renderDistance: 520, vegetationDensity: 1.25, postProcessing: true, antialias: true },
 };
 
 const KEY = 'bz.settings.v1';
@@ -88,7 +88,8 @@ export function applyPreset(s: Settings, preset: Preset): void {
  * Conservative first-run guess from the GPU name and CPU/memory hints.
  * Software renderers and low-power integrated GPUs (typical of Chromebooks)
  * start on Low; other integrated GPUs on Medium; Apple silicon and discrete
- * GPUs on High. Players can change it any time in Settings.
+ * GPUs on High; high-end GPUs (Apple Pro/Max/Ultra chips, recent GeForce RTX
+ * and Radeon RX cards) on Ultra. Players can change it any time in Settings.
  */
 export function detectPreset(): Preset {
   try {
@@ -105,6 +106,7 @@ export function detectPreset(): Preset {
     if (cores <= 4 || mem <= 4) return /nvidia|geforce|radeon rx|apple m/.test(name) ? 'medium' : 'low';
     if (/mali|adreno|powervr|videocore|uhd graphics [56]|hd graphics/.test(name)) return 'low';
     if (/intel|iris|uhd|radeon\(tm\) graphics|vega/.test(name)) return 'medium';
+    if (cores >= 8 && /apple m\d+ (pro|max|ultra)|rtx [2-9]0[6-9]0|rtx [2-9]0[6-9]0 ti|rtx a[4-6]000|radeon rx [6-9][7-9]\d\d/.test(name)) return 'ultra';
     if (/apple|nvidia|geforce|rtx|radeon/.test(name)) return 'high';
     return 'medium';
   } catch {

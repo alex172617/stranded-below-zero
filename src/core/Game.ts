@@ -14,7 +14,7 @@ import { Breath } from '../rendering/Breath';
 import { World } from '../world/World';
 import { Sky } from '../world/Sky';
 import { Helicopter } from '../world/Helicopter';
-import { Environment, windChillC } from '../environment/Environment';
+import { Environment } from '../environment/Environment';
 import { Input } from '../player/Input';
 import { Player } from '../player/Player';
 import { Inventory } from '../inventory/Inventory';
@@ -292,7 +292,6 @@ export class Game {
     S.onSaveQuit = () => this.saveAndQuit();
     S.onQuitUnsaved = () => this.quitToMenu();
     S.goalView = () => this.mission?.goalView() ?? null;
-    S.onChoosePlan = (p) => this.mission?.choosePlan(p);
     S.lastSave = () => {
       const cp = this.expedition ? loadCheckpoint(this.expedition.id) : null;
       return cp ? describeCheckpoint(cp) : null;
@@ -766,7 +765,6 @@ export class Game {
       heat: Math.max(this.nearStove ? 0.8 : 0, this.sheltered ? 0 : this.mission?.bush?.heatAt(p) ?? 0),
       snow: this.sheltered ? 0 : this.env.w.snow,
       reducedMotion: this.settings.reducedMotion,
-      riding: this.mission?.station?.riding ? this.mission.station.rideSpeed / 11 : null,
       aim: hunt?.aim ?? 0,
       recoil: hunt?.recoil ?? 0,
       chop,
@@ -1021,7 +1019,7 @@ export class Game {
     if (this.outcome) return;
     this.outcome = { outcome, cause };
     this.pendingCheckpoint = null;
-    if (this.expedition && (outcome === 'rescued' || outcome === 'sheltered' || outcome === 'self-rescue')) clearCheckpoint(this.expedition.id);
+    if (this.expedition && outcome === 'rescued') clearCheckpoint(this.expedition.id);
     this.bus.emit('mission:ended', { outcome, cause });
     this.screens.showPause(false);
     if (this.modals.open) this.modals.close();
@@ -1031,22 +1029,17 @@ export class Game {
     this.hud.setPrompt(null);
     this.intentionalUnlock = true;
     this.input.unlock();
-    if (outcome === 'rescued' || outcome === 'sheltered' || outcome === 'self-rescue') this.screens.setLetterbox(true);
+    if (outcome === 'rescued') this.screens.setLetterbox(true);
     else this.screens.setFade(1, 2.5);
   }
 
   private updateOutro(dt: number) {
     if (!this.outcome) return;
     this.outroT += dt;
-    if (this.outcome.outcome === 'self-rescue') {
-      // Riding on down the Winter Trail.
-      this.mission?.station.outro(dt);
-      if (this.outroT > 5 && this.outroT < 5.1) this.screens.setFade(1, 2.5);
-      if (this.outroT > 8) this.showReport();
-    } else if (this.outcome.outcome === 'rescued' || this.outcome.outcome === 'sheltered') {
+    if (this.outcome.outcome === 'rescued') {
       // Helicopter lifts off from the pickup zone; camera pulls back over the forest.
       const H = this.heli.root;
-      const m = landmark(this.mission?.heliZone ?? 'meadow');
+      const m = landmark('meadow');
       const gy = this.world.hf.height(H.position.x, H.position.z);
       const t = this.outroT;
       H.position.y = gy + 0.1 + Math.max(0, t - 1) * (2 + t * 1.2);
@@ -1313,26 +1306,16 @@ export class Game {
     this.deepSnow = !this.sheltered && !onTrail && !inClearing && !this.player.platformTag && this.player.waterDepth < 0.05;
     this.env.snowfall.mesh.visible = this.env.snowfall.mesh.visible && !this.sheltered;
     // Interactions
-    const riding = this.mission?.station.riding ?? false;
     this.interactions.update(this.camera);
-    const cur = riding ? null : this.interactions.current;
-    this.hud.setPrompt(riding ? 'Get off the snowmachine' : cur ? cur.prompt() : null);
-    if (this.input.consume('KeyE')) {
-      if (riding) this.mission!.station.dismount();
-      else if (cur) this.interactions.interact();
-    }
-    if (riding) this.deepSnow = false;
+    const cur = this.interactions.current;
+    this.hud.setPrompt(cur ? cur.prompt() : null);
+    if (this.input.consume('KeyE') && cur) this.interactions.interact();
     // Systems
     inv.update(dt);
     const ex = this.env.exposure();
-    if (riding) {
-      // Riding makes its own wind: wind chill from the air plus the machine's speed (NWS formula).
-      ex.windKmh += this.mission!.station.rideSpeed * 3.6;
-      ex.windChillC = windChillC(ex.airC, ex.windKmh);
-    }
     surv.update({
       dt,
-      moving: this.player.moving && !riding,
+      moving: this.player.moving,
       sprinting: this.player.sprinting,
       waterDepth: this.player.waterDepth,
       deepSnow: this.deepSnow,

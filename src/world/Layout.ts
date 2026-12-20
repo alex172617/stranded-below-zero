@@ -31,7 +31,7 @@ export const LANDMARKS: Landmark[] = [
   { id: 'bridge', name: 'Footbridge', x: 0, z: -46, clearRadius: 0, triggerRadius: 14, onMap: true, description: 'Timber footbridge over the river. Reported damaged.' },
   { id: 'ford', name: 'Gravel Bar Ford', x: 0, z: 140, clearRadius: 0, triggerRadius: 16, onMap: true, description: 'Wide, shallow gravel bar.' },
   { id: 'tower', name: 'Relay Tower 3', x: 150, z: -138, clearRadius: 14, triggerRadius: 16, onMap: true, description: 'Emergency communications relay on the east ridge.' },
-  { id: 'trailhead', name: 'Winter Trail', x: -194, z: -100, clearRadius: 0, triggerRadius: 10, onMap: true, description: 'Snowmachine trail west toward the highway.' },
+  { id: 'trailhead', name: 'Winter Trail', x: -194, z: -100, clearRadius: 0, triggerRadius: 10, onMap: true, description: 'Old trail west toward the highway: days away on foot in winter.' },
   { id: 'meadow', name: 'Ridge Meadow', x: 138, z: 22, clearRadius: 24, triggerRadius: 22, onMap: true, description: 'Open meadow on the ridge shoulder. Helicopter-capable clearing.' },
 ];
 

@@ -100,32 +100,6 @@ export const DECISIONS = {
     },
   },
 
-  'way-out': {
-    title: 'Getting out: staying put or leaving on your own',
-    principles: ['stay-put', 'trip-plan'],
-    choices: {
-      stayed: 'Stayed at the station for the flight Dispatch promised',
-      'rode-out': 'Rode out alone on the old snowmachine',
-    },
-    evaluate(ctx, choice, extra): Evaluation {
-      if (choice === 'stayed')
-        return {
-          verdict: 'strong',
-          summary: 'You stayed where rescuers expected to find you.',
-          rationale: 'Dispatch knew where you were and had told you a flight was coming. Waiting in a heated shelter kept you warm and out of the wind, and put you exactly where the crew would look.',
-          scores: { shelter: [2, 2], communication: [2, 2] },
-        };
-      const wc = typeof extra.ridingWindChill === 'number' ? deg(extra.ridingWindChill) : 'far below the air temperature';
-      return {
-        verdict: 'risky',
-        summary: 'You left your shelter on an old machine, and no one knew your route.',
-        rationale: `Riding made its own wind: in ${deg(ctx.airC)} air the wind chill on your face was about ${wc}. ${extra.contactMade ? 'Dispatch knew you were at the station, but not that you had left it.' : 'No one knew you had left the station.'} Had the machine broken down on the trail, you would have been far from shelter, where no one would think to look.`,
-        improvement: 'Before leaving shelter, let someone know your route and when you expect to arrive. If you cannot, staying where rescuers expect to find you is usually the safer choice.',
-        scores: { shelter: [0, 2], communication: [0, 2] },
-      };
-    },
-  },
-
   'overnight-prep': {
     title: 'Preparing the shelter for the night',
     principles: ['stay-dry', 'food-fluids', 'hypothermia'],

@@ -532,7 +532,7 @@ export class AudioEngine {
   }
 
   private engines = new Map<string, { g: GainNode; osc: OscillatorNode; f: BiquadFilterNode }>();
-  /** A small engine (snowmachine or generator): loudness 0..1 and firing rate in Hz. */
+  /** A small engine (the generator): loudness 0..1 and firing rate in Hz. */
   setEngine(id: 'sled' | 'generator', level: number, hz: number) {
     if (!this.ctx) return;
     const ctx = this.ctx;

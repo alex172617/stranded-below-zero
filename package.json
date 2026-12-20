@@ -15,9 +15,7 @@
     "perf": "node scripts/perf.mjs",
     "models:check": "node scripts/model-check.mjs",
     "e2e:mixed": "node scripts/playthrough.mjs mixed",
-    "e2e:risky": "node scripts/playthrough.mjs risky",
-    "e2e:sheltered": "node scripts/playthrough.mjs sheltered",
-    "e2e:selfrescue": "node scripts/playthrough.mjs selfrescue"
+    "e2e:risky": "node scripts/playthrough.mjs risky"
   },
   "dependencies": {
     "three": "^0.187.0"

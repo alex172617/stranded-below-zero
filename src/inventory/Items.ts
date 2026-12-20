@@ -45,8 +45,8 @@ export const ITEMS: Record<string, ItemDef> = {
   kindling: { id: 'kindling', name: 'Kindling', description: 'A bundle of thin dead twigs. Catches from the tinder and lights the bigger wood.', weight: 0.3, stackable: true, stack: 3 },
   greenpoles: { id: 'greenpoles', name: 'Green Poles', description: 'Wrist-thick poles cut from a live spruce. Laid side by side on the snow, they make a dry base for a fire.', weight: 2.0, stackable: true, stack: 1 },
   snare: { id: 'snare', name: 'Snare Wire', description: 'Brass wire for small-game snares. Set one on a hare run, then come back later to check it.', weight: 0.05, stackable: true, stack: 6 },
-  // Station power and the old snowmachine.
-  fuel: { id: 'fuel', name: 'Fuel Can', description: 'A 10-litre can of gasoline, heavy and awkward. Enough to refill the station generator, or the old snowmachine.', weight: 9, stackable: true, stack: 1 },
+  // Station power.
+  fuel: { id: 'fuel', name: 'Fuel Can', description: 'A 10-litre can of gasoline, heavy and awkward. Enough to refill a generator.', weight: 9, stackable: true, stack: 1 },
   sparkplug: { id: 'sparkplug', name: 'Spark Plug', description: 'A new spark plug, still in its box. Small-engine part.', weight: 0.05, stackable: true, stack: 2 },
   hare: { id: 'hare', name: 'Snowshoe Hare', description: 'A snared hare. Cook it thoroughly over a fire or on the stove before eating.', weight: 1.5, stackable: true, stack: 2 },
   'cooked-hare': { id: 'cooked-hare', name: 'Cooked Hare', description: 'Hot roast hare, cooked through. A big meal.', weight: 0.9, stackable: true, stack: 2, useLabel: 'Eat' },

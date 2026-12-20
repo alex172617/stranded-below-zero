@@ -1,54 +1,50 @@
-# Demo Script (about 4 minutes)
+# Demo Script (about 3½ minutes)
 
-A walkthrough for the recorded demo of STRANDED: Below Zero. Aim for **3:30 to 4:30**: Hackstead asks for a 3–5 minute video, so keep it clear of both limits. Record the live site (https://stranded-below-zero.pages.dev) in Chrome at 1440×900 or larger. Use a fresh browser profile so the first-run graphics detection and empty checklist are visible, or clear `localStorage` keys starting with `bz.`.
+The recorded demo of STRANDED: Below Zero follows this script. Hackstead asks for a 3–5 minute video, so it aims for about 3:30–3:50. Upload the finished video to YouTube (public or unlisted) and paste the link into Devpost.
 
-Tip: a full run is much longer than the video, so record the segments separately and cut between them. Upload the finished video to YouTube (public or unlisted) and paste that link into Devpost.
+**How the submitted video was made.** Headless Chrome played the real game, driven by a script through the same debug hook the automated playthroughs use (`window.__LT__`): the careful route, seed 12345, the Ultra graphics preset at 1920×1080. Chrome's own screencast frames and the game's Web Audio output were recorded on one clock. Long walks and waits are cut out: skipped walks still happen in game, in short teleport steps so every trigger fires, and the waits for the blizzard, the second night's take-off and the helicopter's approach are fast-forwarded with the same test shortcuts the automated playthroughs use. Because the game's teleport resets the distance counter, the recorder kept that statistic running across teleports and added the skipped walks to it. Captions are drawn over the page. The narration is macOS text-to-speech (the Samantha voice), mixed over the game sound. The recorder lives outside the repository; no game code was changed for the video.
 
-## 0:00 – 0:20 · Menu (say what it is in one sentence)
+To record it yourself instead, play the live site (https://stranded-below-zero.pages.dev) in Chrome and follow the segments below.
 
-- Say: "STRANDED: Below Zero is a winter emergency survival simulator: you make the decisions a real winter emergency asks of you, and a debrief explains each one with official sources."
+## 0:00 – 0:30 · Title and menu
 
-- Show the live view behind the menu, from the ridge across the snowbound valley to the mountain ranges: STRANDED with BELOW ZERO underneath.
-- Click **Preparedness Checklist**. Point out the sections (home, car, before going out, if stranded, warning signs), the source link under every line, ticks saved only in this browser, and **Print checklist**. Click the button again to close the panel.
-- Say: "Every real-world line links to the CDC, the National Weather Service, Ready.gov, the Red Cross or the Park Service."
+- Title card: STRANDED: Below Zero, Hackstead: Winterfest, Winter Emergency Services.
+- Say: "You make the decisions a real winter emergency asks of you. At the end, a debrief explains each one, with official sources."
+- Open the **Preparedness Checklist** and scroll: every line links to its source (National Weather Service, CDC, Ready.gov, American Red Cross, National Park Service).
 
-## 0:20 – 0:50 · The Drop
+## 0:30 – 0:55 · Chapter 1, The Drop
 
-- Start a **New Expedition** (the name is filled in; Begin cuts straight to the helicopter). Skip the intro flight with Space after a few seconds.
-- At the crate, put on the parka, hat and gloves (the fingers close around the flashlight). Point at the top right: the temperature, the **wind chill** (NWS formula) and **insulation** rising as each layer goes on.
-- Look around the landing zone: open snow, black spruce, the ranges, and a sun only a few degrees above the horizon. Walk toward the cabin. Breath fogs in front of you, the sky clouds over and the first snow starts.
+- New Expedition, Begin: the helicopter flight into Caribou Fork.
+- At the crate, put on the parka, hat and gloves: insulation and wind chill update. Pick up the flashlight, hatchet and compass.
+- Walk toward the cabin: every expedition grows its own valley from a seed.
 
-## 0:50 – 1:40 · The Warning
+## 0:55 – 1:40 · Chapter 2, The Warning
 
-- At the cabin, light the stove. The station radio comes alive with an emergency broadcast: a Blizzard Warning, the storm hours early. Dispatch cancels the pickup, and mid-sentence the light and the radio die.
-- Step outside to the woodpile. The blizzard is arriving: visibility collapses, the wind howls and snow streaks past. Take firewood.
-- (Cut) Fell a dead spruce with the hatchet: the swings, the crack, the tree coming down into the snow. Firewood is the difference between a warm night and a deadly one.
-- Back inside, melt snow on the stove (a decision is recorded).
-- Optional: select the camp stove on the hotbar and press its key again to **Melt snow** indoors. A warning dialog explains that the stove has no chimney. Pick **Take it outside first**.
-- Use the bunk in the corner. The dialog weighs your preparation against the night ahead. Sleep until first light.
+- At the cabin radio: the Blizzard Warning, hours early; the pickup is cancelled; mid-call, the power dies.
+- Light the stove: the field guide card explains how to keep it fed (it does the same for water, food, heat and sleep as each comes up).
+- Outside in the whiteout, take firewood from the woodpile.
+- Fell a dead spruce with the hatchet: the swings, the crack, the fall.
+- The bunk: the night dialog weighs your preparation. Sleep until first light.
 
-## 1:40 – 2:30 · Cut Off
+## 1:40 – 2:10 · Chapter 3, Cut Off
 
-- Wake at 09:10 in the dark. Behind the cabin, the generator is dead: dig the snow out of its intake, fit a new spark plug from the equipment shed, carry a fuel can back from the abandoned research camp, refuel and pull-start it. The cabin light comes back.
-- Use the radio. Dispatch can be heard but cannot hear you: Relay Three is down. They say the front has stalled over the pass: the first welfare flight cannot reach the landing clearing until day 4.
-- The game asks you to **choose your way out**: fix the relay and call for rescue, dig in until the day-4 flight, or repair the snowmachine and ride out. Pick the relay.
-- Press M: the map shows where you are and circles where your objective sends you. Pause → **Objective** shows the whole road home and lets you change plan.
-- Say: "Each way out is a real winter decision: call for help, shelter in place, or self-rescue, and the assessment rates them differently."
+- Morning: the generator is dead. Dig out the intake, fit a spark plug, bring fuel from the camp, pull-start it.
+- The radio: Dispatch can be heard but cannot hear you; Relay Three is down, so nobody knows you need help.
+- The map: an arrow for you, a ring for your objective. Say: "There is one way home: restore Relay Tower 3, and call for rescue yourself."
 
-## 2:30 – 3:15 · The Last Signal and Extraction
+## 2:10 – 2:45 · Chapter 4, The Last Signal
 
-- (Cut) Rig the rope handline on the footbridge, restore Relay Tower 3, and compose the distress call.
-- (Cut) At Ridge Meadow, light the flare when the helicopter circles. It is the same pilot who dropped you off. Board.
-- Optional (Self-Rescue): at the abandoned research camp, the station's old snowmachine needs a spark plug and fuel. Ride it down the Winter Trail. Point at the wind chill: riding makes its own wind.
+- Rig the rope handline at the rotten footbridge and cross the river.
+- At Relay Tower 3: fuse, fuel, pull-start, breaker, channel 4, then compose the distress call (location, condition, request) and transmit.
 
-## 3:15 – 4:00 · Survival Assessment
+## 2:45 – 3:05 · Chapter 5, Extraction
 
-- **Preparedness score / 100**, scores by area, the route map with decision markers.
-- Open one timeline entry: the conditions at that moment, why it mattered, the better option, any consequences, the real-world principle with its source link, and the separate "In this simulation" note.
-- Scroll to **What you did well / What put you at risk / What to do differently**, then to the checklist, where lines related to your risky decisions are highlighted.
-- Say briefly how it was built: three.js, TypeScript and Vite, procedural world and Blender-scripted models, deterministic rules (no AI at runtime), sources for every real-world line.
-- Close with the disclaimer: "This is practice for decisions, not a substitute for training or emergency services."
+- After the second night, at Ridge Meadow: light the flare when the helicopter circles, then board. The helicopter lifts off.
 
-## Optional failure clip (20 s)
+## 3:05 – 3:50 · Survival Assessment
 
-On a new run, light the camp stove inside the cabin and choose **Leave the camp stove burning** at bedtime. The run ends as **Lost**, and the assessment explains carbon monoxide with the CDC source. Use this to show that the assessment works for failures too.
+- Rescued, the preparedness score out of 100, scores by area, the route map.
+- Open a timeline entry: the conditions, why it mattered, the better option, the real-world principle with its source.
+- What you did well, what put you at risk, what to do differently; the printable checklist.
+- How it was built: three.js, TypeScript and Vite; deterministic rules, no AI during play, nothing leaves the browser.
+- End card: the live link, and "Practice for decisions, not a substitute for training or emergency services. In a real emergency, call your local emergency number."

@@ -5,7 +5,7 @@ import { applyPreset, type Preset, type Settings } from '../core/Settings';
 import { DISCLAIMER } from '../education/principles';
 import { NAME_MAX, SOFT_LIMIT, HARD_LIMIT, nameProblem, cleanName, suggestName, oldestExpedition, defaultName, type Expedition } from '../core/Expeditions';
 import { buildChecklist } from './Checklist';
-import type { GoalStep, GoalView, Plan } from '../missions/Mission';
+import type { GoalStep, GoalView } from '../missions/Mission';
 
 type PanelId = 'new' | 'replay' | 'howto' | 'checklist' | 'settings' | 'credits' | 'goal';
 
@@ -37,7 +37,6 @@ export class Screens {
   /** The road home for the Objective page (null outside a run). */
   goalView: () => GoalView | null = () => null;
   /** Picks a way out from the Objective page. */
-  onChoosePlan: (plan: Plan) => void = () => {};
   /** The expedition's current save ("Day 2, 09:10 · Morning"), if any. */
   lastSave: () => string | null = () => null;
   onSettingsChanged: (s: Settings, needsReload: boolean) => void = () => {};
@@ -331,20 +330,8 @@ export class Screens {
       'goal',
       'Objective',
       h('p', { class: 'goal-lead' }, v.lead),
-      h('h2', { class: 'section' }, 'Get through the storm'),
+      h('h2', { class: 'section' }, 'The road home'),
       list(v.steps),
-      h('h2', { class: 'section' }, 'Then choose your way out'),
-      ...v.ways.map((w) =>
-        h(
-          'div',
-          { class: `goal-way${w.chosen ? ' chosen' : ''}` },
-          h('h3', {}, w.name, w.chosen ? h('span', { class: 'tag' }, 'Your plan') : ''),
-          h('p', {}, w.text),
-          list(w.steps),
-          w.note ? h('p', { class: 'note' }, w.note) : '',
-          v.canChoose && !w.chosen ? h('button', { class: 'btn-line', onclick: () => { this.onChoosePlan(w.plan); this.renderGoal(); } }, 'Choose this way') : '',
-        ),
-      ),
       h('p', { class: 'note', style: 'margin-top:16px' }, v.after),
     );
   }
@@ -356,15 +343,9 @@ export class Screens {
       'How to Play',
       h('h2', { class: 'section' }, 'Controls'),
       h('div', { class: 'keys' }, ...k('W A S D', 'Move'), ...k('Mouse', 'Look'), ...k('Shift', 'Sprint (uses stamina)'), ...k('Space', 'Jump'), ...k('C', 'Crouch (keep still: play dead)'), ...k('E', 'Interact'), ...k('F', 'Flashlight'), ...k('1 – 9', 'Pack slots: select, press again to use (everything you carry is here)'), ...k('Q', 'Drop the selected item (Shift: the stack)'), ...k('M', 'Map (once found)'), ...k('G', 'Raise compass'), ...k('Esc', 'Pause')),
-      h('p', { style: 'font-size:12px;color:var(--muted)' }, 'On the snowmachine: W throttle, S brake, A and D steer, E to get off.'),
       h('p', { style: 'font-size:12px;color:var(--muted)' }, 'The rifle (once found): press its slot number to carry it ready, R to load, hold right mouse to aim through the scope, left mouse to fire. Hold Shift while aiming to hold your breath and steady it.'),
       h('h2', { class: 'section' }, 'Your situation'),
-      h('p', {}, 'Survive, get word out, and get out safely. A blizzard arrives early, your pickup is cancelled and the station goes dark. Get through the storm and the night, then choose your way out:'),
-      h('ul', { class: 'howto-list' },
-        h('li', {}, h('b', {}, 'Rescued.'), ' Repair Relay Tower 3 on the east ridge, transmit a distress call and signal the helicopter at Ridge Meadow.'),
-        h('li', {}, h('b', {}, 'Sheltered.'), ' Restart the station generator, hear Dispatch on the radio, then survive at the cabin until the welfare flight on day 4: two more nights, each needing firewood, food and water.'),
-        h('li', {}, h('b', {}, 'Self-Rescue.'), ' Repair the old snowmachine at the survey camp and ride out the Winter Trail, in daylight and out of the storm.'),
-      ),
+      h('p', {}, 'Survive, get word out, and get out safely. A blizzard arrives early, your pickup is cancelled and the station goes dark. Get through the storm and the night, restart the station generator and try the radio: Dispatch can be heard, but cannot hear you. The only way home is to cross the river, repair Relay Tower 3 on the east ridge, transmit a distress call, survive until the helicopter can fly, and signal it at Ridge Meadow.'),
       h('p', {}, 'There are no markers in the world. Use trail signs, landmarks and your compass; once you find the map (M), it shows where you are, which way you face, and circles where your objective sends you. Whiteout snow hides the trail; deep snow off it is slow and tiring.'),
       h('h2', { class: 'section' }, 'Staying alive'),
       h('ul', { class: 'howto-list' },
@@ -454,8 +435,8 @@ export class Screens {
       h('div', { class: 'row' }, h('label', {}, 'Preset'), presetSel),
       range('Resolution scale', 0.5, 1, 0.05, () => s.graphics.resolutionScale, (v) => (s.graphics.resolutionScale = v), (v) => `${Math.round(v * 100)}%`),
       h('div', { class: 'row' }, h('label', {}, 'Shadows'), shadowSel),
-      range('Render distance', 150, 450, 10, () => s.graphics.renderDistance, (v) => (s.graphics.renderDistance = v), (v) => `${v} m`),
-      range('Vegetation density (next expedition)', 0.4, 1.2, 0.05, () => s.graphics.vegetationDensity, (v) => (s.graphics.vegetationDensity = v), (v) => `${Math.round(v * 100)}%`, true),
+      range('Render distance', 150, 550, 10, () => s.graphics.renderDistance, (v) => (s.graphics.renderDistance = v), (v) => `${v} m`),
+      range('Vegetation density (next expedition)', 0.4, 1.3, 0.05, () => s.graphics.vegetationDensity, (v) => (s.graphics.vegetationDensity = v), (v) => `${Math.round(v * 100)}%`, true),
       check('Post-processing', () => s.graphics.postProcessing, (v) => (s.graphics.postProcessing = v)),
       check('Anti-aliasing (MSAA)', () => s.graphics.antialias, (v) => (s.graphics.antialias = v)),
       check('Show FPS counter', () => s.showFps, (v) => (s.showFps = v)),

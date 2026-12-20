@@ -47,8 +47,6 @@ export class Player {
   onFootstep: (s: Surface, intensity: number) => void = () => {};
   onLand: (fallSpeed: number) => void = () => {};
   enabled = true;
-  /** Riding the snowmachine: forward speed (m/s) and the machine's heading (same convention as yaw). */
-  vehicle: { speed: number; heading: number; maxSpeed: number } | null = null;
   /** Horizontal push from river current (m/s). */
   current = new THREE.Vector2();
   fallVelocity = 0;
@@ -94,10 +92,9 @@ export class Player {
       fx /= len;
       fz /= len;
     }
-    const veh = this.vehicle;
-    this.crouching = !veh && (input.down('KeyC') || input.down('ControlLeft'));
+    this.crouching = (input.down('KeyC') || input.down('ControlLeft'));
     const wantSprint = (input.down('ShiftLeft') || input.down('ShiftRight')) && fz < 0 && !this.crouching;
-    this.sprinting = !veh && wantSprint && mods.canSprint && len > 0;
+    this.sprinting = wantSprint && mods.canSprint && len > 0;
     const water = this.waterDepth;
     // A brisk walk on a packed trail with a pack, and a laboured run in snow boots.
     let speed = this.crouching ? 1.2 : this.sprinting ? 4.4 : 2.4;
@@ -109,27 +106,13 @@ export class Player {
     const cos = Math.cos(this.yaw);
     let wishX = (fx * cos + fz * sin) * speed;
     let wishZ = (-fx * sin + fz * cos) * speed;
-    if (veh) {
-      // Snowmachine: W/S throttle and brake, A/D steer. The view turns with the machine; the mouse looks around.
-      const throttle = (input.down('KeyW') ? 1 : 0) - (input.down('KeyS') ? 1 : 0);
-      const target = throttle > 0 ? veh.maxSpeed : throttle < 0 ? (veh.speed > 0.3 ? 0 : -2) : 0;
-      const rate = throttle > 0 ? 0.6 : throttle < 0 ? 2.2 : 0.45;
-      veh.speed = lerp(veh.speed, target, 1 - Math.exp(-rate * dt));
-      if (water > 0.3) veh.speed *= 1 - Math.min(1, dt * 3);
-      const steer = (input.down('KeyA') ? 1 : 0) - (input.down('KeyD') ? 1 : 0);
-      const turn = steer * dt * 1.3 * clamp(Math.abs(veh.speed) / 3, 0, 1) * Math.sign(veh.speed || 1);
-      veh.heading += turn;
-      this.yaw += turn;
-      wishX = -Math.sin(veh.heading) * veh.speed;
-      wishZ = -Math.cos(veh.heading) * veh.speed;
-    }
     const accel = this.onGround ? (len > 0 ? 10 : 12) : 1.5;
     const k = 1 - Math.exp(-accel * dt);
     this.velocity.x = lerp(this.velocity.x, wishX + this.current.x, k);
     this.velocity.z = lerp(this.velocity.z, wishZ + this.current.y, k);
 
     // Jump
-    if (input.consume('Space') && this.onGround && water < 0.7 && !veh) {
+    if (input.consume('Space') && this.onGround && water < 0.7) {
       this.velocity.y = 4.6;
       this.onGround = false;
     }
@@ -163,17 +146,10 @@ export class Player {
       }
     }
     const height = this.crouching ? 1.1 : 1.75;
-    const res = this.col.resolve(nx, nz, veh ? 0.6 : this.radius, feet + 0.4, feet + height);
-    const wanted = Math.hypot(nx - ox, nz - oz);
+    const res = this.col.resolve(nx, nz, this.radius, feet + 0.4, feet + height);
     nx = res.x;
     nz = res.z;
     const moved = Math.hypot(nx - ox, nz - oz);
-    // Hitting a tree or a wall stops the machine.
-    if (veh && wanted > 0.02 && moved < wanted * 0.5) {
-      veh.speed *= 0.3;
-      this.velocity.x *= 0.3;
-      this.velocity.z *= 0.3;
-    }
     this.position.x = nx;
     this.position.z = nz;
 
@@ -211,7 +187,7 @@ export class Player {
     this.moving = moved > 0.002 && this.onGround;
     if (this.onGround) this.distance += moved;
     const stepLen = this.sprinting ? 2.0 : this.crouching ? 0.9 : 1.45;
-    if (this.moving && !veh) {
+    if (this.moving) {
       this.bobPhase += (moved / stepLen) * Math.PI;
       if (this.bobPhase - this.lastFootstep > Math.PI) {
         this.lastFootstep = this.bobPhase;
@@ -220,10 +196,10 @@ export class Player {
     }
 
     // Head bob & eye height
-    const targetEye = veh ? 1.3 : this.crouching ? 1.05 : this.eyeHeight;
+    const targetEye = this.crouching ? 1.05 : this.eyeHeight;
     this.smoothedEye = lerp(this.smoothedEye, targetEye, 1 - Math.exp(-10 * dt));
     this.landingDip = lerp(this.landingDip, 0, 1 - Math.exp(-6 * dt));
-    const bobAmt = settings.reducedMotion || veh ? 0 : settings.headBob * (this.sprinting ? 1 : 0.55) * (this.moving ? 1 : 0);
+    const bobAmt = settings.reducedMotion ? 0 : settings.headBob * (this.sprinting ? 1 : 0.55) * (this.moving ? 1 : 0);
     const targetBob = new THREE.Vector3(Math.cos(this.bobPhase * 0.5) * 0.035 * bobAmt, Math.abs(Math.sin(this.bobPhase * 0.5)) * 0.05 * bobAmt, 0);
     this.bob.lerp(targetBob, 1 - Math.exp(-12 * dt));
   }

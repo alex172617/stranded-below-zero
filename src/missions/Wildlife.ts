@@ -26,7 +26,7 @@ import { addSnow } from '../rendering/Shared';
 import { settle } from '../world/Settle';
 
 type Kind = 'moose' | 'caribou' | 'hare' | 'grizzly';
-type Mode = 'idle' | 'graze' | 'walk' | 'flee' | 'alert' | 'charge' | 'bluff' | 'maul' | 'leave';
+type Mode = 'idle' | 'graze' | 'walk' | 'flee' | 'alert' | 'charge' | 'bluff' | 'maul' | 'chase' | 'leave';
 
 interface Gait {
   duration: number;
@@ -307,7 +307,7 @@ export class Wildlife {
           this.kill(a);
           continue;
         }
-        if (a.kind === 'grizzly' && (a.mode === 'charge' || a.mode === 'maul')) this.grizzly_(a, d, dt);
+        if (a.kind === 'grizzly' && (a.mode === 'charge' || a.mode === 'maul' || a.mode === 'chase')) this.grizzly_(a, d, dt);
         else this.runOff(a, 0.85);
       } else if (a.kind === 'moose') this.moose_(a, d, dt);
       else if (a.kind === 'caribou') this.caribou(a, d, dt);
@@ -332,14 +332,14 @@ export class Wildlife {
         let nx = a.pos.x + hx * a.speed * dt;
         let nz = a.pos.z + hz * a.speed * dt;
         // A charging bear at close range comes around any trunk in its way.
-        const closing = a.kind === 'grizzly' && (a.mode === 'charge' || a.mode === 'bluff') && d < 6;
+        const closing = a.kind === 'grizzly' && (a.mode === 'charge' || a.mode === 'bluff' || a.mode === 'chase') && d < 6;
         if (a.kind !== 'hare' && !closing) {
           const r = g.world.collision.resolve(nx, nz, RADIUS[a.kind], a.pos.y + 0.3, a.pos.y + 1.8);
           nx = r.x;
           nz = r.z;
         }
         // Animals keep inside the valley, except a bear chasing you.
-        if (!(a.kind === 'grizzly' && a.mode === 'charge')) {
+        if (!(a.kind === 'grizzly' && (a.mode === 'charge' || a.mode === 'chase'))) {
           nx = Math.max(-192, Math.min(192, nx));
           nz = Math.max(-192, Math.min(192, nz));
         }
@@ -562,18 +562,52 @@ export class Wildlife {
           B.still = 0;
           B.mauls++;
           g.audio.bear(true, 0, 1);
-          g.hud.notify('The bear is on you. Crouch (C) and keep still: play dead, hands behind your neck.', 'alert', 6000);
+          g.hud.notify(B.mauls > 1 ? 'It caught you again. Crouch (C) and keep still, or break away and sprint.' : 'The bear is on you. Crouch (C) and keep still to play dead, or get up and sprint away (Shift).', 'alert', 6000);
           return;
         }
         if (a.chargeT > 14 && d > 45) this.bearLeaves(a, 90);
         return;
       }
+      case 'chase': {
+        // You broke away. A defensive bear wants you gone, not caught: it follows a
+        // short way, slower than a flat-out sprint but faster than a walk, then stops.
+        a.chargeT += dt;
+        a.target = p.clone();
+        a.speed = 3.4;
+        this.play(a, 'run', 0.15);
+        this.syncGait(a, 'run');
+        if (d < 1.9) {
+          a.mode = 'maul';
+          a.timer = 0;
+          a.speed = 0;
+          a.target = null;
+          B.still = 0;
+          B.mauls++;
+          g.audio.bear(true, 0, 1);
+          g.hud.notify('It caught you again. Crouch (C) and keep still, or break away and sprint.', 'alert', 6000);
+          return;
+        }
+        if ((a.chargeT > 4.5 && d > 4.5) || a.chargeT > 8 || d > 15) {
+          this.bearLeaves(a, 150);
+          g.hud.notify('It has stopped chasing you. Keep moving away from it, and do not go back.', 'alert', 6000);
+        }
+        return;
+      }
       case 'maul': {
-        this.pinned = true;
+        a.timer += dt;
+        // The first blow knocks you down; after that you can get up and run for it.
+        this.pinned = a.timer < 1.2;
         a.speed = 0;
         a.yaw = Math.atan2(p.x - a.pos.x, p.z - a.pos.z);
         this.play(a, 'graze', 0.2);
-        a.timer += dt;
+        if (a.timer >= 1.2 && d > 3.2) {
+          if (!B.recorded) this.recordBear('ran');
+          a.mode = 'chase';
+          a.chargeT = 0;
+          g.audio.bear(true, this.pan(a), 1);
+          g.hud.notify('You broke free. Sprint, and do not stop until it gives up.', 'alert', 4500);
+          return;
+        }
         const tick = Math.floor(a.timer / 0.9) !== Math.floor((a.timer - dt) / 0.9);
         if (playingDead) B.still += dt;
         else B.still = Math.max(0, B.still - dt * 2);

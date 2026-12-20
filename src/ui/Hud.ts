@@ -81,6 +81,8 @@ export class Hud {
   private hotbarWorn: HTMLSpanElement;
   private hotbarKey = '';
   subtitles = true;
+  private guideEl: HTMLDivElement;
+  private guideTimer = 0;
 
   constructor(root: HTMLElement) {
     this.crosshair = h('div', { class: 'crosshair' });
@@ -134,7 +136,8 @@ export class Hud {
     this.hotbarMore = h('span', { class: 'more' });
     this.hotbarWorn = h('span', { class: 'worn' });
     this.hotbar = h('div', { class: 'hotbar' }, h('div', { class: 'hotbar-label' }, 'Pack', this.hotbarMore, this.hotbarWorn), slots);
-    this.el = h('div', { class: 'hud hidden' }, this.frostOverlay, this.scope, this.crosshair, this.prompt, this.objective, clock, vit, this.frostWarn, this.stamina, this.compass, this.notices, this.hotbar, this.fps);
+    this.guideEl = h('div', { class: 'guide hidden' });
+    this.el = h('div', { class: 'hud hidden' }, this.frostOverlay, this.scope, this.crosshair, this.prompt, this.objective, clock, this.guideEl, vit, this.frostWarn, this.stamina, this.compass, this.notices, this.hotbar, this.fps);
     root.append(this.el, this.captions);
   }
 
@@ -284,6 +287,14 @@ export class Hud {
     this.compassStrip.style.transform = `translateX(${210 - (heading + 360) * px}px)`;
     const card = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(heading / 45) % 8];
     this.compassDeg.textContent = `${String(Math.round(heading) % 360).padStart(3, '0')}°  ${card}`;
+  }
+
+  /** Field guide: how to meet a need, shown the first time it matters. */
+  guide(topic: string, title: string, lines: string[], ms = 16000) {
+    this.guideEl.replaceChildren(h('div', { class: 'eyebrow' }, `Field guide · ${topic}`), h('div', { class: 'title' }, title), h('ul', {}, ...lines.map((l) => h('li', {}, l))));
+    this.guideEl.classList.remove('hidden');
+    window.clearTimeout(this.guideTimer);
+    this.guideTimer = window.setTimeout(() => this.guideEl.classList.add('hidden'), ms);
   }
 
   notify(text: string, kind: 'info' | 'decision' | 'alert' = 'info', ms = 4200) {

@@ -466,3 +466,11 @@ h2.section { font: 500 13px/1 var(--sans); letter-spacing: 0.24em; text-transfor
 .panel .row.name-row { display: grid; grid-template-columns: 1fr; justify-items: stretch; }
 .panel .name-field { width: 100%; }
 .panel .name-field .btn-line { white-space: nowrap; flex: none; }
+
+/* Field guide card (top right, under the thermometer) */
+.guide { position: absolute; right: 28px; top: 132px; width: 330px; padding: 14px 18px 16px; background: rgba(10, 16, 23, 0.78); border-left: 2px solid var(--orange); transition: opacity 0.4s; }
+.guide.hidden { display: block; opacity: 0; pointer-events: none; }
+.guide .eyebrow { font: 600 10.5px/1 var(--sans); letter-spacing: 0.24em; text-transform: uppercase; color: var(--orange); }
+.guide .title { margin-top: 8px; font: 500 15px/1.35 var(--sans); color: var(--paper); }
+.guide ul { margin: 8px 0 0; padding: 0 0 0 16px; display: grid; gap: 5px; }
+.guide li { font: 13px/1.45 var(--sans); color: #d3dce4; }

@@ -14,11 +14,7 @@ It is December in the Alaska backcountry. A helicopter drops you at Caribou Fork
 | 4. The Last Signal | Relay Tower 3 is down. Prepare for the climb, cross the river, repair the relay and transmit a distress call; receive the rescue team's instructions. |
 | 5. Extraction | Reach the landing zone, light a signal flare, hold on until the helicopter arrives, and board. It is the same helicopter that dropped you off. |
 
-There are four endings:
-- **Rescued:** repair the relay, call for help, and get picked up at Ridge Meadow.
-- **Sheltered:** restart the station generator, hear Dispatch, then wait it out: the front stalls over the pass and the first welfare flight only reaches the clearing where you were dropped off on day 4. That is two more nights at the cabin, each needing firewood, food and water, which means felling, snaring and hunting.
-- **Self-Rescue:** repair the station's old snowmachine at the abandoned camp and ride out the Winter Trail (only in daylight, out of the storm; the assessment rates leaving without telling anyone as risky).
-- **Lost:** the cold, the river, or carbon monoxide gets you first.
+There is one way home: survive the storm, restore Relay Tower 3, send a distress call, survive until the helicopter can fly, and signal it at Ridge Meadow (**Rescued**). The cold, the river, carbon monoxide or a bear can end the expedition first (**Lost**).
 
 Every meaningful choice is recorded by a deterministic **Decision Engine**. At the end, a **survival assessment** gives you:
 - a preparedness score out of 100;
@@ -73,7 +69,6 @@ The browser scripts use Playwright with the installed Chrome (`channel: 'chrome'
 | Flashlight | F |
 | Pause | Esc |
 | Rifle, once found: load / aim through the scope / fire / hold breath while aiming | R / hold right mouse / left mouse / Shift |
-| Snowmachine (Self-Rescue route) | W throttle, S brake, A / D steer, E to get off |
 
 ## How the winter systems connect
 
@@ -92,7 +87,7 @@ The browser scripts use Playwright with the installed Chrome (`channel: 'chrome'
 | Wildlife | Moose browse in the river willows, caribou graze on open ground, snowshoe hares sit on their runs, and one grizzly, disturbed from its den, roams the slopes near it | Caribou and hares run from you. A crowded moose stops feeding, lays its ears back and raises its hackles, then charges. The grizzly watches you; running sets it chasing; it may bluff charge; backing away slowly calms it | A moose charge knocks you down (simulated injury); a tree between you ends it. A bear attack does steady damage; playing dead (crouch, keep still) ends it sooner and with less harm |
 | Hunting | The station rifle (wall rack in the cabin, unloaded) and eight cartridges on the shelf. Aim through the scope; sway grows with cold, tiredness, mittens and moving, and holding your breath steadies it | A hit behind the front shoulder kills (the animal runs a short way first); a hit elsewhere wounds it, and it leaves a blood trail. A wounded moose close by charges; a shot grizzly charges | Butcher a carcass with the hatchet for heavy loads of raw meat; cook it through before eating. A rifle kept in the heated cabin for hours ices up outside until you work the bolt |
 | Your hands | Rigged hands: bare, then charcoal insulated gloves from the crate, or the warmer mittens from the cabin (swap from the hotbar). Fingers close around whatever you hold. Snow builds up on them outdoors | Heat melts the snow | Shown, not simulated, except that fine work (matches, the spark plug) takes half as long again in mittens. They tremble as body heat falls, reach toward a fire and hide when your hands are empty |
-| Station power | The generator behind the cabin: dig out the intake, refuel it from a fuel can, pull-start it | It quits in the storm | The cabin light and the station radio (hear Dispatch, learn about the welfare flight) |
+| Station power | The generator behind the cabin: dig out the intake, refuel it from a fuel can, pull-start it | It quits in the storm | The cabin light and the station radio (hear Dispatch, learn that the relay is down) |
 | Carbon monoxide | A camp stove burning indoors | Fresh air | Headache, dizziness, slower movement, then health damage. Sleeping with it burning ends the run. |
 
 Weather follows a seeded schedule: a clear, deeply cold arrival (about −20 °C), then cloud, flurries, snow and a blizzard (whiteout fog, howling wind, heavy snowfall), clearing before dawn. Daylight follows December at about 62° N, south of the Alaska Range: sunrise 10:10, sunset 15:45, and a sun that never climbs above about 5°. The world is a snowbound valley of spruce, birch and open muskeg, with a half-frozen river, distant mountain ranges and, on dark clear nights, the aurora.
@@ -103,13 +98,15 @@ No accounts and no network calls at runtime, other than loading the game's own f
 
 **Expeditions and seeds.** You name an expedition before it starts, and Replay Expedition lists them with their attempts, last result and best score. Behind each name is a random seed that generates that expedition's landscape: the shape of the hills, where the forest and dead wood grow, where animals turn up, and small shifts in the weather timing (the start time by up to 10 game minutes, the cloud, snow and blizzard by a few game minutes each). The station, the trails, the supplies and the story are authored and the same on every expedition, so every one can be completed.
 
-**Objective.** The objective panel (top left) shows the current task and what it needs, plus a line on why at the three moments where that is not obvious (restoring power, choosing a way out, the second night). Pause → **Objective** shows the whole road home: the steps through the storm, ticked off as you go, and the three ways out with the next step on each.
+**Objective.** The objective panel (top left) shows the current task and what it needs, plus a line on why at the three moments where that is not obvious (restoring power, the relay tower, the second night). Pause → **Objective** shows the whole road home, ticked off as you go.
 
-**Choosing your ending.** Once the station radio shows that Dispatch cannot hear you, the game asks you to choose your way out: fix Relay Tower 3 and call for rescue, dig in and wait for the day-4 welfare flight, or repair the old snowmachine and ride out (or decide later). The objectives then follow that plan. You can change it any time on the Objective page, until a helicopter is on its way or you have ridden off.
+**Field guide.** The first time a need matters, a card (top right) explains how to meet it: using the pack, keeping the stove fed, getting water (drinking, melting snow, treating river water), food (rations, snares, the rifle, cooking), warming up, and getting through the night. Each topic appears once per expedition.
+
+**Wildlife.** A grizzly disturbed from its den may bluff-charge or attack. Playing dead (crouch and keep still) usually ends the attack soonest; you can also break free after the first blow and sprint away, and it gives up after a few seconds, but the assessment rates running as the poor choice (you cannot outrun a bear in real life).
 
 **Map.** Once you have the station map (M), it shows an arrow for where you are and which way you face, and an orange ring around the place your current objective sends you (the cabin, the shed, the camp, the tower, the pickup zone).
 
-**Saving.** Progress is saved automatically, in this browser only, each time you wake after a night and when a chapter begins. **Save and Quit** in the pause menu saves where you stand and returns to the menu (not while the helicopter is in the air, while riding the snowmachine or with the camp stove burning; then it offers to quit to your last save instead). Quitting is not counted as an attempt. The main menu offers **Continue** for the expedition you played last; Replay Expedition lists every expedition with Continue, Start over, Rename and Delete. After a loss, the assessment offers to continue from the last save; every attempt still counts. **Suggest a name** fills in a made-up name. A save keeps the clock and weather, your pack, body state, decisions, the story and repairs, items taken or set down, trees felled, campfires and set snares; animals and carcasses and radio lines that were still playing start fresh when you continue.
+**Saving.** Progress is saved automatically, in this browser only, each time you wake after a night and when a chapter begins. **Save and Quit** in the pause menu saves where you stand and returns to the menu (not while the helicopter is in the air, while felling a tree or with the camp stove burning; then it offers to quit to your last save instead). Quitting is not counted as an attempt. The main menu offers **Continue** for the expedition you played last; Replay Expedition lists every expedition with Continue, Start over, Rename and Delete. After a loss, the assessment offers to continue from the last save; every attempt still counts. **Suggest a name** fills in a made-up name. A save keeps the clock and weather, your pack, body state, decisions, the story and repairs, items taken or set down, trees felled, campfires and set snares; animals and carcasses and radio lines that were still playing start fresh when you continue.
 
 ## Documentation
 

@@ -9,10 +9,6 @@
 //           changes into dry layers, flashlight signal
 //  risky    skips the crate, lights the camp stove inside the cabin and
 //           sleeps with it burning (ends Lost)
-//  sheltered careful start; restarts the generator, hears Dispatch, lives
-//           through two more nights at the cabin, waits for the day-4 welfare
-//           flight and boards at the landing clearing
-//  selfrescue careful start; repairs the snowmachine and rides out the trail
 // Requires the dev server (npm run dev) on http://127.0.0.1:5173/, or URL=...
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
@@ -99,8 +95,6 @@ const KEEP = {
   careful: ['campstove', 'map', 'firstaid'],
   mixed: ['dry-layers', 'map', 'tablets'],
   risky: ['campstove'],
-  sheltered: ['map', 'campstove'],
-  selfrescue: ['map', 'campstove', 'sparkplug'],
 }[route] ?? [];
 async function makeRoom() {
   return page.evaluate(([order, keep]) => {
@@ -138,7 +132,7 @@ const state = () => page.evaluate(() => {
 const L = await page.evaluate(() => Object.fromEntries(window.__LT__.landmarksForTest().map((l) => [l.id, [l.x, l.z]])));
 
 // --- Landing zone crate
-const full = route === 'careful' || route === 'sheltered' || route === 'selfrescue';
+const full = route === 'careful';
 if (full) for (const id of ['parka@', 'hat@', 'gloves@', 'flashlight@', 'compass@']) log(id, await act(id));
 if (route === 'mixed') for (const id of ['parka@', 'flashlight@', 'compass@']) log(id, await act(id));
 await shot('02-lz');
@@ -200,7 +194,7 @@ if (route === 'risky') {
   log('morning', await state());
   await shot('10-morning');
 
-  if (route === 'careful' || route === 'sheltered') {
+  if (route === 'careful') {
     // Chapter 3: the generator: dig out the intake, a plug from the shed, fuel from the old camp, then the radio.
     log('gen', await act('station-gen', { dist: 1.8 }));
     await shot('10b-generator');
@@ -220,106 +214,7 @@ if (route === 'risky') {
     await page.waitForFunction(() => window.__LT__.mission.completed.has('contact'), null, { timeout: 30000 });
     log('contact', await state(), 'flight', await page.evaluate(() => window.__LT__.mission.flightAt));
     await shot('10c-contact');
-    // The choice of way out comes up as a decision a few seconds later.
-    await page.getByRole('button', { name: route === 'sheltered' ? /Dig in and wait/ : 'Fix the relay and call for rescue' }).waitFor({ timeout: 20000 });
-    await shot('10c2-plan');
-    await click(route === 'sheltered' ? /Dig in and wait/ : 'Fix the relay and call for rescue');
-    log('plan', await page.evaluate(() => window.__LT__.mission.plan));
   }
-  if (route === 'sheltered') {
-    log('flare', await act('flare@'));
-    // The welfare flight is days away: live through each night at the cabin. Firewood
-    // comes from the woodpile while it lasts. Past that, and for food, the test hands
-    // over what a player would fell, snare or hunt (felling and hunting are tested
-    // separately), then rests until dusk and sleeps.
-    const takeWood = async () => {
-      const fromPile = await act('woodpile', { dist: 1.6 }).then(() => true, () => false);
-      if (!fromPile) await page.evaluate(() => window.__LT__.mission.give('firewood', 1, 'test'));
-    };
-    for (let day = 0; day < 5; day++) {
-      const left = await page.evaluate(() => window.__LT__.mission.nightsUntilFlight());
-      if (left === 0) break;
-      for (let i = 0; i < 2; i++) await takeWood();
-      log('stoke', await act('cabin-stove').catch((e) => e.message));
-      for (let i = 0; i < 2; i++) await takeWood();
-      await page.evaluate(() => window.__LT__.mission.give('cooked-meat', 1, 'test'));
-      log('eat', await use('cooked-meat'));
-      log('drink', await use('water'));
-      log('melt', await act('stove-pot').catch((e) => e.message));
-      await wait(1200);
-      log('bed', await act('cabin-bed'));
-      await wait(300);
-      if (day === 0) await shot('10d-rest-dialog');
-      const dusk = page.getByRole('button', { name: /Rest until dusk/ });
-      if (await dusk.count()) {
-        await dusk.click();
-        await wait(2000);
-        log('bed', await act('cabin-bed'));
-        await wait(300);
-      }
-      await click('Sleep until first light');
-      await wait(3000);
-      log(`morning ${day + 2}`, await state(), 'nights left', await page.evaluate(() => window.__LT__.mission.nightsUntilFlight()));
-    }
-    log('bed', await act('cabin-bed'));
-    await wait(300);
-    await shot('10e-wait-dialog');
-    await click(/Stay put and wait/);
-    await wait(2500);
-    await page.waitForFunction(() => window.__LT__.mission.heliPhase === 'inbound', null, { timeout: 30000 });
-    log('welfare flight', await state());
-    await walk([L.cabin, ...[[-86, 76], [-110, 104], [-136, 133]], L.lz], 5, 60);
-    await page.evaluate(() => window.__LT__.mission.debugSkipHeli?.());
-    await page.waitForFunction(() => window.__LT__.mission.heliPhase === 'circling', null, { timeout: 120000 });
-    await wait(1500);
-    await shot('15-heli-circling-lz');
-    log('flare', await use('flare'));
-    await page.waitForFunction(() => window.__LT__.mission.heliPhase === 'landed', null, { timeout: 120000 });
-    await wait(800);
-    await shot('16-heli-landed-lz');
-    log('board', await act('heli-board', { dist: 3 }));
-  } else if (route === 'selfrescue') {
-    log('plug', await act('sparkplug@'));
-    await walk([L.cabin, [-88, 36], [-102, 12], [-114, -16], [-124, -44], [L.camp[0] - 3, L.camp[1]]], 5, 60);
-    log('fuel', await act('fuel@camp-crate'));
-    for (let i = 0; i < 4; i++) {
-      log('sled', await act('sled', { dist: 2 }));
-      await wait(1600);
-    }
-    await shot('11-sled-running');
-    // The machine will not go out in the dark: wait for daylight (as a player would).
-    log('wait for light', await page.evaluate(() => { const g = window.__LT__; let n = 0; while (g.env.lightLevel() === 'dark' && n < 12) { g.env.skip(15); n++; } return g.env.clock(); }));
-    await wait(500);
-    log('sled', await act('sled', { dist: 2.4, ang: 1.4 }));
-    await wait(300);
-    await shot('11b-ride-dialog');
-    await click('Ride out');
-    await wait(500);
-    // Drive: hold W and steer toward each trail point.
-    const trail = [[-144, -81], [-158, -87], [-172, -92], [-184, -97], [-194, -100]];
-    await page.keyboard.down('KeyW');
-    let shotTaken = false;
-    for (let t = 0; t < 400 && (await page.evaluate(() => window.__LT__.state)) === 'playing'; t++) {
-      const info = await page.evaluate((trail) => {
-        const g = window.__LT__;
-        const p = g.player.position;
-        const v = g.player.vehicle;
-        if (!v) return null;
-        let target = trail[trail.length - 1];
-        for (const q of trail) if (Math.hypot(q[0] - p.x, q[1] - p.z) > 8 && q[0] < p.x + 2) { target = q; break; }
-        const want = Math.atan2(-(target[0] - p.x), -(target[1] - p.z));
-        const d = ((want - v.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-        v.heading += d * 0.15;
-        g.player.yaw += d * 0.15;
-        return { x: p.x.toFixed(1), z: p.z.toFixed(1), speed: v.speed.toFixed(1) };
-      }, trail);
-      if (t % 10 === 0) log('ride', info);
-      if (!shotTaken && t === 30) { await shot('12-riding'); shotTaken = true; }
-      await wait(100);
-    }
-    await page.keyboard.up('KeyW');
-  }
-
   if (route === 'careful' || route === 'mixed') {
   // The relay hut generator is dry: the last can of fuel from the old camp goes up the ridge.
   log('fuel for the relay', await act(route === 'careful' ? 'fuel@camp-table' : 'fuel@camp-crate'));

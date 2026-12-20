@@ -19,7 +19,7 @@ export interface ExpeditionReport {
   /** The expedition's name (stays on this device: left out of exports). */
   expedition?: string;
   date: string;
-  outcome: 'rescued' | 'sheltered' | 'self-rescue' | 'failed' | 'abandoned';
+  outcome: 'rescued' | 'failed' | 'abandoned';
   cause: string;
   realSeconds: number;
   gameStart: string;
@@ -105,8 +105,8 @@ export function buildReport(r: ExpeditionReport, map: MapRenderer, actions: Repo
     mapHost.replaceChildren(c);
   };
 
-  const outcomeText = ({ rescued: 'Rescued', sheltered: 'Sheltered', 'self-rescue': 'Self-Rescue', failed: 'Lost', abandoned: 'Expedition Abandoned' } as const)[r.outcome] ?? r.outcome;
-  const survived = r.outcome === 'rescued' || r.outcome === 'sheltered' || r.outcome === 'self-rescue';
+  const outcomeText = ({ rescued: 'Rescued', failed: 'Lost', abandoned: 'Expedition Abandoned' } as const)[r.outcome] ?? r.outcome;
+  const survived = r.outcome === 'rescued';
   const header = h(
     'header',
     {},

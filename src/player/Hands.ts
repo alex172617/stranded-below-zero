@@ -25,8 +25,7 @@
  *  - Animations: raise and lower on equip and unequip, fingers closing into
  *    the grip, walking sway and lag when turning, sprinting, hands to the heat,
  *    drinking, eating, reading the map, lighting a flare, using items, a look
- *    at newly put-on gloves, riding with both hands on the handlebar, and
- *    trembling when cold. When idle and empty-handed the hands are hidden.
+ *    at newly put-on gloves, and trembling when cold. When idle and empty-handed the hands are hidden.
  */
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -53,8 +52,6 @@ export interface HandState {
   /** 0..1 snowfall reaching the player (0 indoors). */
   snow: number;
   reducedMotion: boolean;
-  /** Riding the snowmachine: both hands on the handlebar; 0..1 speed for the vibration. */
-  riding?: number | null;
   /** The rifle: 0 carried low and ready, 1 at the shoulder; and its recoil (1 at the shot, decaying). */
   aim?: number;
   recoil?: number;
@@ -743,8 +740,6 @@ export class Hands {
   private wear: Handwear = 'bare';
   /** The map, held between both hands (viewmodel space). */
   private mapObj: THREE.Object3D | null = null;
-  /** The snowmachine handlebar, drawn with the hands while riding. */
-  private bar: THREE.Group;
   // Lights copied from the world.
   private sun = new THREE.DirectionalLight(0xffffff, 1);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
@@ -773,8 +768,6 @@ export class Hands {
     this.right = new Arm(1, sg, this.sleeveMats.fleece);
     this.left = new Arm(-1, sg, this.sleeveMats.fleece);
     this.root.add(this.right.group, this.left.group);
-    this.bar = this.buildHandlebar();
-    this.root.add(this.bar);
     void assets.gltf('hands').then((gl) => {
       if (!gl) return;
       this.src = gl.scene;
@@ -895,22 +888,6 @@ export class Hands {
     return true;
   }
 
-  private buildHandlebar(): THREE.Group {
-    const g = new THREE.Group();
-    const steel = new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.4, metalness: 0.7 });
-    const rubber = new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.85 });
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.5, 12), steel);
-    bar.rotation.z = Math.PI / 2;
-    g.add(bar);
-    for (const s of [-1, 1]) {
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.13, 14), rubber);
-      grip.rotation.z = Math.PI / 2;
-      grip.position.x = s * 0.3;
-      g.add(grip);
-    }
-    g.visible = false;
-    return g;
-  }
 
   /**
    * Copies the world's lighting into the viewmodel scene and turns the
@@ -999,8 +976,7 @@ export class Hands {
     this.uni.uSnow.value = Math.max(0, Math.min(1, this.uni.uSnow.value + dt * (s.snow * 0.025 - (s.heat > 0.1 ? 0.06 : s.snow < 0.01 ? 0.008 : 0))));
     const mitt = s.handwear === 'mittens';
 
-    const riding = s.riding !== null && s.riding !== undefined;
-    const want = this.action || riding ? null : s.held && HOLDABLE.has(s.held) ? s.held : null;
+    const want = this.action ? null : s.held && HOLDABLE.has(s.held) ? s.held : null;
     // Equip and unequip: lower the hand, swap the item at the bottom, raise it again.
     if (want !== this.heldId) {
       this.raise = Math.max(0, this.raise - dt / 0.16);
@@ -1010,8 +986,8 @@ export class Hands {
     } else if (this.heldId) this.raise = Math.min(1, this.raise + dt / 0.26);
 
     const sway = s.reducedMotion ? 0.3 : 1;
-    this.moveK += ((s.moving && !riding ? 1 : 0) - this.moveK) * damp(5, dt);
-    this.runK += ((s.sprinting && !riding ? 1 : 0) - this.runK) * damp(4, dt);
+    this.moveK += ((s.moving ? 1 : 0) - this.moveK) * damp(5, dt);
+    this.runK += ((s.sprinting ? 1 : 0) - this.runK) * damp(4, dt);
     const cold = Math.max(0, Math.min(1, (45 - s.warmth) / 30));
     const R: ArmPose = { p: new THREE.Vector3(0.24, -0.5, -0.36), r: new THREE.Euler(0.3, 0.3, 1.2), w: new THREE.Quaternion() };
     const L: ArmPose = { p: new THREE.Vector3(-0.24, -0.5, -0.36), r: new THREE.Euler(0.3, -0.3, -1.2), w: new THREE.Quaternion() };
@@ -1019,7 +995,6 @@ export class Hands {
     let leftOn = false;
     let rp: HandPose = RELAXED;
     let lp: HandPose = RELAXED;
-    this.bar.visible = false;
 
     if (this.heldId && this.heldObj) {
       const g = ITEM_GRIPS[this.heldId];
@@ -1067,22 +1042,7 @@ export class Hands {
       rp = this.gripPose(this.heldId, s.handwear);
       rightOn = true;
     }
-    if (riding) {
-      // Both hands on the handlebar grips, buzzing with the engine.
-      const v = (s.reducedMotion ? 0.2 : 1) * (0.0015 + (s.riding ?? 0) * 0.003);
-      this.bar.visible = true;
-      // Placed so the grips cover the snowmachine's own handlebar seen by the world camera.
-      this.bar.position.set(Math.sin(this.t * 61) * v, -0.36 + Math.sin(this.t * 47) * v, -0.79);
-      rp = lp = this.gripPose('flare', s.handwear); // the same 33 mm grip as the rubber handlebar grips
-      // Grip frame: along the bar (outward), the wrist back and below it.
-      const z = new THREE.Vector3(0, -0.5, 0.87);
-      const q = quatFromAxes(new THREE.Vector3(1, 0, 0), new THREE.Vector3().crossVectors(z, new THREE.Vector3(1, 0, 0)));
-      for (const [P, side] of [[R, 1], [L, -1]] as const) {
-        const b = this.bar.position;
-        this.handTo(P, side, 'flare', new THREE.Matrix4().compose(new THREE.Vector3(0.3 + b.x * side, b.y, b.z), q, new THREE.Vector3(1, 1, 1)));
-      }
-      rightOn = leftOn = true;
-    } else if (s.sprinting) {
+    if (s.sprinting) {
       // Running empty-handed: the arms swing below the view, so nothing is shown
       // (pumping fists in view crossed the HUD and looked wrong).
     } else if (s.heat > 0.15 && !s.moving && !this.heldId) {
@@ -1187,7 +1147,7 @@ export class Hands {
 
     // Walking and running: a smooth figure-of-eight with the stride (one dip per
     // step, one side-to-side per stride), larger when running. Turning: the hands lag a little.
-    if (!riding && this.action !== 'map' && this.moveK > 0.001) {
+    if (this.action !== 'map' && this.moveK > 0.001) {
       const th = s.phase * 0.5;
       const amp = this.moveK * (1 + this.runK * 1.4) * sway;
       const bx = Math.sin(th) * 0.006 * amp;
@@ -1199,7 +1159,7 @@ export class Hands {
         P.r.z += roll;
       }
     }
-    if (!riding && this.action !== 'map') {
+    if (this.action !== 'map') {
       R.p.x -= this.look.x * 0.5 * sway;
       R.p.y += this.look.y * 0.5 * sway;
       L.p.x -= this.look.x * 0.5 * sway;
@@ -1216,9 +1176,9 @@ export class Hands {
     R.r.z += jit(5.2) * 4;
     L.r.z += jit(6.8) * 4;
 
-    const fast = !!this.action || riding;
+    const fast = !!this.action;
     this.drive(this.right, rightOn, R, rp, dt, mitt, fast || this.heldId === 'rifle');
-    if (this.heldId === 'rifle' && this.heldObj && !this.action && !riding) {
+    if (this.heldId === 'rifle' && this.heldObj && !this.action) {
       // The left hand cradles the fore-end of the rifle where the right hand has it now.
       this.supportRifle(L);
       lp = this.gripPose('rifleSupport', s.handwear);

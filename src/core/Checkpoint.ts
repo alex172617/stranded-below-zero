@@ -3,7 +3,7 @@
  * (localStorage; nothing is sent anywhere). The game saves automatically when
  * you wake after a night and when a chapter begins, and Save and Quit in the
  * pause menu saves where you stand (not while the helicopter is in the air,
- * on the snowmachine, or with the camp stove burning). Continuing rebuilds the
+ * felling a tree, or with the camp stove burning). Continuing rebuilds the
  * expedition's world from its seed, then puts the saved state back on top.
  *
  * Saved: the clock and weather, the pack, body state, decisions so far, the

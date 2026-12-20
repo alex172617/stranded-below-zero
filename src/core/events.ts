@@ -2,7 +2,7 @@ import type { DecisionRecord, Consequence } from '../decisions/types';
 
 export type CaptionKind = 'radio' | 'thought' | 'system';
 
-export type MissionOutcome = 'rescued' | 'sheltered' | 'self-rescue' | 'failed' | 'abandoned';
+export type MissionOutcome = 'rescued' | 'failed' | 'abandoned';
 
 /** All events that flow through the EventBus. */
 export interface GameEvents {
