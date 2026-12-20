@@ -8,7 +8,7 @@
 
 **Play it:** https://stranded-below-zero.pages.dev (desktop browser with WebGL2, keyboard and mouse).
 
-**Code:** [GitHub repository link: make the repository public, or share it as the rules require, before submitting]
+**Code:** https://github.com/alex172617/stranded-below-zero
 
 **Video:** [YouTube link, 3–5 minutes]
 
