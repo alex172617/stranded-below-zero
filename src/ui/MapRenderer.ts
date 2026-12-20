@@ -67,16 +67,19 @@ export class MapRenderer {
     return [((x + EXT) / (2 * EXT)) * size, ((z + EXT) / (2 * EXT)) * size];
   }
 
-  /** Renders (and caches) the base map. */
+  /** Renders (and caches) the base map: a clean printed topographic sheet. */
   baseMap(size = 1000): HTMLCanvasElement {
     if (this.base && this.base.width === size) return this.base;
     const c = document.createElement('canvas');
     c.width = c.height = size;
     const g = c.getContext('2d')!;
-    // Paper
-    g.fillStyle = '#e6dfca';
+    const u = size / 1000; // one unit at the 1000 px reference size
+    const INK = '#2a2f2a';
+    const PAPER = '#efe9d7';
+    const font = (w: number | string, px: number, family = '"Helvetica Neue", Arial, sans-serif') => `${w} ${Math.round(px * u)}px ${family}`;
+    // Paper, a very light hillshade, and a soft green where the forest is.
+    g.fillStyle = PAPER;
     g.fillRect(0, 0, size, size);
-    // Hillshade (very light) + forest tint
     const N = 210;
     const field = new Float32Array(N * N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -85,29 +88,31 @@ export class MapRenderer {
       field[j * N + i] = this.hf.height(x, z);
     }
     const img = g.getImageData(0, 0, size, size);
-    for (let py = 0; py < size; py += 2) for (let px = 0; px < size; px += 2) {
-      const x = -EXT + (px / size) * 2 * EXT;
-      const z = -EXT + (py / size) * 2 * EXT;
+    const step = 4;
+    for (let py = 0; py < size; py += step) for (let px = 0; px < size; px += step) {
+      const x = -EXT + ((px + step / 2) / size) * 2 * EXT;
+      const z = -EXT + ((py + step / 2) / size) * 2 * EXT;
       const n = this.hf.normal(x, z);
-      const shade = Math.max(0, n.x * -0.5 + n.y * 0.6 + n.z * -0.5);
+      const shade = Math.max(0, n.x * -0.45 + n.y * 0.7 + n.z * -0.45);
       const [, , , clearing] = this.hf.control01(x, z);
-      const forestTint = clearing > 0.4 ? 0 : 1;
-      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+      const forest = 1 - Math.min(1, Math.max(0, (clearing - 0.25) / 0.3));
+      const k = 0.955 + shade * 0.06;
+      for (let dy = 0; dy < step; dy++) for (let dx = 0; dx < step; dx++) {
         const o = ((py + dy) * size + px + dx) * 4;
-        const k = 0.86 + shade * 0.18;
-        img.data[o] = 230 * k - forestTint * 18;
-        img.data[o + 1] = 223 * k - forestTint * 6;
-        img.data[o + 2] = 202 * k - forestTint * 22;
+        img.data[o] = (239 - forest * 22) * k;
+        img.data[o + 1] = (233 - forest * 10) * k;
+        img.data[o + 2] = (215 - forest * 26) * k;
       }
     }
     g.putImageData(img, 0, 0);
-    // Contours: 2.5 m interval, index every 10 m
+    // Contours: 5 m, with a darker index contour every 25 m.
     const cell = size / N;
-    for (let lv = -5; lv < 120; lv += 2.5) {
+    g.lineJoin = 'round';
+    for (let lv = -5; lv < 120; lv += 5) {
       const segs = contourSegments(field, N, N, lv);
-      const index = Math.abs(lv % 10) < 0.01;
-      g.strokeStyle = index ? 'rgba(120, 82, 46, 0.75)' : 'rgba(140, 100, 60, 0.38)';
-      g.lineWidth = index ? 1.3 : 0.7;
+      const index = Math.abs(lv % 25) < 0.01;
+      g.strokeStyle = index ? 'rgba(138, 92, 52, 0.62)' : 'rgba(150, 108, 66, 0.26)';
+      g.lineWidth = (index ? 1.2 : 0.7) * u;
       g.beginPath();
       for (let s = 0; s < segs.length; s += 4) {
         g.moveTo((segs[s] + 0.5) * cell, (segs[s + 1] + 0.5) * cell);
@@ -115,23 +120,7 @@ export class MapRenderer {
       }
       g.stroke();
     }
-    // Grid (100 m)
-    g.strokeStyle = 'rgba(40, 60, 80, 0.18)';
-    g.lineWidth = 1;
-    for (let m = -200; m <= 200; m += 100) {
-      const [p] = MapRenderer.toPx(m, 0, size);
-      g.beginPath();
-      g.moveTo(p, 0);
-      g.lineTo(p, size);
-      g.stroke();
-      g.beginPath();
-      g.moveTo(0, p);
-      g.lineTo(size, p);
-      g.stroke();
-    }
-    // River
-    g.fillStyle = 'rgba(70, 120, 150, 0.75)';
-    g.beginPath();
+    // River: blue water with a darker bank line.
     const left: [number, number][] = [];
     const right: [number, number][] = [];
     for (let z = -EXT; z <= EXT; z += 2) {
@@ -140,14 +129,24 @@ export class MapRenderer {
       left.push(MapRenderer.toPx(x - w, z, size));
       right.push(MapRenderer.toPx(x + w, z, size));
     }
+    g.beginPath();
     left.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
     for (let i = right.length - 1; i >= 0; i--) g.lineTo(right[i][0], right[i][1]);
     g.closePath();
+    g.fillStyle = '#a9cbd8';
     g.fill();
-    // Trails
-    g.setLineDash([7, 5]);
-    g.strokeStyle = 'rgba(90, 50, 25, 0.9)';
-    g.lineWidth = 2;
+    g.strokeStyle = '#5f93ab';
+    g.lineWidth = 1.2 * u;
+    for (const side of [left, right]) {
+      g.beginPath();
+      side.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.stroke();
+    }
+    // Trails: a thin dashed brown line.
+    g.setLineDash([6 * u, 4 * u]);
+    g.strokeStyle = 'rgba(120, 66, 34, 0.85)';
+    g.lineWidth = 1.6 * u;
+    g.lineCap = 'round';
     for (const t of TRAILS) {
       g.beginPath();
       t.points.forEach(([x, z], i) => {
@@ -158,103 +157,204 @@ export class MapRenderer {
       g.stroke();
     }
     g.setLineDash([]);
-    // Landmarks
-    const font = Math.round(size / 58);
-    g.font = `600 ${font}px "Helvetica Neue", Arial, sans-serif`;
-    for (const l of LANDMARKS) {
-      if (!l.onMap) continue;
-      const [px, py] = MapRenderer.toPx(l.x, l.z, size);
-      g.fillStyle = '#1f2b24';
-      g.strokeStyle = '#1f2b24';
-      g.lineWidth = 2;
-      const s = size / 110;
+    // Landmark symbols.
+    const s = 8 * u;
+    const taken: [number, number, number, number][] = [];
+    const halo = (text: string, x: number, y: number) => {
+      g.lineWidth = 4 * u;
+      g.strokeStyle = 'rgba(239, 233, 215, 0.95)';
+      g.strokeText(text, x, y);
+      g.fillText(text, x, y);
+    };
+    const marks = LANDMARKS.filter((l) => l.onMap).map((l) => ({ l, p: MapRenderer.toPx(l.x, l.z, size) }));
+    for (const { l, p: [px, py] } of marks) {
+      g.fillStyle = INK;
+      g.strokeStyle = INK;
+      g.lineWidth = 1.6 * u;
       switch (l.id) {
         case 'tower':
           g.beginPath();
-          g.moveTo(px, py - s * 1.6);
-          g.lineTo(px - s, py + s);
-          g.lineTo(px + s, py + s);
+          g.moveTo(px, py - s * 1.3);
+          g.lineTo(px - s * 0.8, py + s * 0.8);
+          g.lineTo(px + s * 0.8, py + s * 0.8);
           g.closePath();
           g.stroke();
           g.beginPath();
-          g.arc(px, py - s * 1.6, s * 0.35, 0, Math.PI * 2);
+          g.arc(px, py - s * 1.3, s * 0.3, 0, Math.PI * 2);
           g.fill();
           break;
         case 'bridge':
-          g.fillRect(px - s * 1.2, py - s * 0.35, s * 2.4, s * 0.7);
+          g.fillRect(px - s * 1.1, py - s * 0.28, s * 2.2, s * 0.56);
           break;
         case 'ford':
           g.beginPath();
           for (let k = -1; k <= 1; k++) {
-            g.moveTo(px - s, py + k * s * 0.5);
-            g.quadraticCurveTo(px, py + k * s * 0.5 - s * 0.4, px + s, py + k * s * 0.5);
+            g.moveTo(px - s, py + k * s * 0.45);
+            g.quadraticCurveTo(px, py + k * s * 0.45 - s * 0.35, px + s, py + k * s * 0.45);
           }
           g.stroke();
           break;
         case 'lz':
         case 'meadow':
+          g.fillStyle = 'rgba(239, 233, 215, 0.9)';
           g.beginPath();
-          g.arc(px, py, s * 1.1, 0, Math.PI * 2);
+          g.arc(px, py, s * 1.05, 0, Math.PI * 2);
+          g.fill();
           g.stroke();
-          g.font = `700 ${font}px "Helvetica Neue", Arial, sans-serif`;
+          g.fillStyle = INK;
+          g.font = font(700, 11);
           g.textAlign = 'center';
           g.textBaseline = 'middle';
-          g.fillText('H', px, py + 1);
+          g.fillText('H', px, py + 0.5 * u);
+          break;
+        case 'trailhead':
+          g.beginPath();
+          g.arc(px, py, s * 0.45, 0, Math.PI * 2);
+          g.fill();
           break;
         default:
-          g.fillRect(px - s * 0.7, py - s * 0.7, s * 1.4, s * 1.4);
+          g.fillRect(px - s * 0.55, py - s * 0.55, s * 1.1, s * 1.1);
       }
-      g.textAlign = 'left';
-      g.textBaseline = 'middle';
-      g.font = `600 ${font}px "Helvetica Neue", Arial, sans-serif`;
-      g.fillStyle = 'rgba(230, 223, 202, 0.85)';
-      const label = l.name.toUpperCase();
-      const tw = g.measureText(label).width;
-      const lx = px + s * 1.8;
-      const ly = py;
-      g.fillRect(lx - 3, ly - font * 0.7, tw + 6, font * 1.4);
-      g.fillStyle = '#1f2b24';
-      g.fillText(label, lx, ly);
+      taken.push([px - s * 1.2, py - s * 1.4, px + s * 1.2, py + s * 1.1]);
     }
-    // Ridge label
+    // Labels: beside each symbol, on the side that is clear of other labels, symbols, the river and the edge.
+    g.font = font(500, 14);
+    g.textBaseline = 'middle';
+    const overlaps = (r: [number, number, number, number]) =>
+      taken.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1]);
+    const inRiver = (r: [number, number, number, number]) => {
+      for (let k = 0; k <= 4; k++) {
+        const x = r[0] + ((r[2] - r[0]) * k) / 4;
+        const y = (r[1] + r[3]) / 2;
+        const wx = -EXT + (x / size) * 2 * EXT;
+        const wz = -EXT + (y / size) * 2 * EXT;
+        if (Math.abs(wx - riverX(wz)) < riverHalfWidth(wz) + 2) return true;
+      }
+      return false;
+    };
+    const margin = 28 * u;
+    for (const { l, p: [px, py] } of marks) {
+      const text = l.name;
+      const tw = g.measureText(text).width;
+      const th = 16 * u;
+      const gap = s * 1.5;
+      const options: [number, number, CanvasTextAlign][] = [
+        [px + gap, py, 'left'],
+        [px - gap, py, 'right'],
+        [px, py - gap - th * 0.4, 'center'],
+        [px, py + gap + th * 0.4, 'center'],
+        [px + gap * 0.8, py - gap, 'left'],
+        [px - gap * 0.8, py + gap, 'right'],
+      ];
+      let pick = options[0];
+      let best = 1e9;
+      options.forEach((o, i) => {
+        const x0 = o[2] === 'left' ? o[0] : o[2] === 'right' ? o[0] - tw : o[0] - tw / 2;
+        const r: [number, number, number, number] = [x0 - 3 * u, o[1] - th / 2, x0 + tw + 3 * u, o[1] + th / 2];
+        let cost = i * 0.5;
+        if (overlaps(r)) cost += 100;
+        if (inRiver(r)) cost += 40;
+        if (r[0] < margin || r[2] > size - margin || r[1] < margin || r[3] > size - margin) cost += 80;
+        if (cost < best) [best, pick] = [cost, o];
+      });
+      const x0 = pick[2] === 'left' ? pick[0] : pick[2] === 'right' ? pick[0] - tw : pick[0] - tw / 2;
+      taken.push([x0 - 3 * u, pick[1] - th / 2, x0 + tw + 3 * u, pick[1] + th / 2]);
+      g.textAlign = pick[2];
+      g.fillStyle = INK;
+      halo(text, pick[0], pick[1]);
+    }
+    // Feature names in italics.
+    g.textAlign = 'left';
     g.save();
-    g.translate(...MapRenderer.toPx(172, -60, size));
+    g.translate(...MapRenderer.toPx(172, -40, size));
     g.rotate(-Math.PI / 2.3);
-    g.font = `italic ${Math.round(font * 1.1)}px Georgia, serif`;
-    g.fillStyle = 'rgba(100, 60, 30, 0.75)';
+    g.font = font('italic 400', 15, 'Georgia, serif');
+    g.fillStyle = 'rgba(110, 72, 40, 0.8)';
     g.fillText('E A S T   R I D G E', 0, 0);
     g.restore();
     g.save();
-    g.translate(...MapRenderer.toPx(riverX(-150) + 14, -150, size));
+    g.translate(...MapRenderer.toPx(riverX(-160) + 13, -160, size));
     g.rotate(Math.PI / 2.2);
-    g.font = `italic ${Math.round(font * 1.0)}px Georgia, serif`;
-    g.fillStyle = 'rgba(40, 80, 110, 0.85)';
+    g.font = font('italic 400', 14, 'Georgia, serif');
+    g.fillStyle = 'rgba(46, 96, 124, 0.9)';
     g.fillText('Caribou Fork', 0, 0);
     g.restore();
-    // North arrow & scale
-    const na = MapRenderer.toPx(-190, -180, size);
-    g.fillStyle = '#1f2b24';
+    // Neatline with 100 m ticks.
+    const inset = 10 * u;
+    g.strokeStyle = INK;
+    g.lineWidth = 1.4 * u;
+    g.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
+    g.lineWidth = 1 * u;
+    for (let m = -200; m <= 200; m += 100) {
+      const [p] = MapRenderer.toPx(m, 0, size);
+      for (const [a, b] of [[inset, inset + 7 * u], [size - inset, size - inset - 7 * u]]) {
+        g.beginPath();
+        g.moveTo(p, a);
+        g.lineTo(p, b);
+        g.moveTo(a, p);
+        g.lineTo(b, p);
+        g.stroke();
+      }
+    }
+    // Title block, top left: name, north arrow, scale and contour interval.
+    const bx = inset + 14 * u;
+    const by = inset + 14 * u;
+    const bw = 300 * u;
+    const bh = 84 * u;
+    g.fillStyle = 'rgba(239, 233, 215, 0.94)';
+    g.fillRect(bx, by, bw, bh);
+    g.strokeStyle = INK;
+    g.lineWidth = 1 * u;
+    g.strokeRect(bx, by, bw, bh);
+    g.fillStyle = INK;
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    g.font = font(700, 15);
+    g.fillText('CARIBOU FORK', bx + 12 * u, by + 24 * u);
+    g.font = font(400, 12);
+    g.fillText('Research Station · contours 5 m', bx + 12 * u, by + 41 * u);
+    // Scale bar: 0–100 m in two blocks.
+    const [s0] = MapRenderer.toPx(0, 0, size);
+    const [s1] = MapRenderer.toPx(100, 0, size);
+    const L = s1 - s0;
+    const sx = bx + 12 * u;
+    const sy = by + 58 * u;
+    g.fillRect(sx, sy, L / 2, 5 * u);
+    g.strokeRect(sx, sy, L, 5 * u);
+    g.font = font(400, 10.5);
+    g.fillText('0', sx - 2 * u, sy + 18 * u);
+    g.textAlign = 'right';
+    g.fillText('100 m', sx + L + 4 * u, sy + 18 * u);
+    g.textAlign = 'left';
+    // North arrow.
+    const nx = bx + bw - 26 * u;
+    const ny = by + 46 * u;
     g.beginPath();
-    g.moveTo(na[0], na[1] - size / 40);
-    g.lineTo(na[0] - size / 90, na[1] + size / 80);
-    g.lineTo(na[0], na[1] + size / 160);
-    g.lineTo(na[0] + size / 90, na[1] + size / 80);
+    g.moveTo(nx, ny - 22 * u);
+    g.lineTo(nx - 8 * u, ny + 10 * u);
+    g.lineTo(nx, ny + 4 * u);
     g.closePath();
     g.fill();
-    g.font = `700 ${font}px "Helvetica Neue", Arial, sans-serif`;
+    g.beginPath();
+    g.moveTo(nx, ny - 22 * u);
+    g.lineTo(nx + 8 * u, ny + 10 * u);
+    g.lineTo(nx, ny + 4 * u);
+    g.closePath();
+    g.stroke();
     g.textAlign = 'center';
-    g.fillText('N', na[0], na[1] - size / 30);
-    const sb0 = MapRenderer.toPx(100, 196, size);
-    const sb1 = MapRenderer.toPx(200, 196, size);
-    g.fillRect(sb0[0], sb0[1], sb1[0] - sb0[0], 3);
-    g.font = `${Math.round(font * 0.85)}px "Helvetica Neue", Arial, sans-serif`;
-    g.fillText('100 m', (sb0[0] + sb1[0]) / 2, sb0[1] - 8);
+    g.font = font(700, 12);
+    g.fillText('N', nx, ny - 27 * u);
     g.textAlign = 'left';
-    g.fillText('CONTOUR INTERVAL 2.5 m', MapRenderer.toPx(-200, 196, size)[0], sb0[1]);
-    g.font = `600 ${Math.round(font * 1.2)}px "Helvetica Neue", Arial, sans-serif`;
-    g.fillText('CARIBOU FORK RESEARCH STATION', MapRenderer.toPx(-200, -200, size)[0] + size / 25, MapRenderer.toPx(0, -193, size)[1]);
     this.base = c;
+    MapRenderer.publish(c);
     return c;
+  }
+
+  /** The printed map as a texture for the 3D map sheet (ItemModels), shared and updated when a map is drawn. */
+  static readonly print: { canvas: HTMLCanvasElement | null; listeners: Set<(c: HTMLCanvasElement) => void> } = { canvas: null, listeners: new Set() };
+  private static publish(c: HTMLCanvasElement) {
+    MapRenderer.print.canvas = c;
+    for (const f of MapRenderer.print.listeners) f(c);
   }
 
   /** Base map plus the player's route and decision markers. */

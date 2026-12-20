@@ -183,13 +183,20 @@ await page.waitForFunction(() => window.__LT__.env.grounded(), null, { timeout: 
 await wait(full ? 9000 : 3000);
 await walk([await here(), L.cabin]);
 await shot('08-blizzard');
+if (route === 'risky') {
+  // Light the camp stove inside again and sleep with it burning (the bunk has no dialog: E sleeps).
+  const r = await use('campstove');
+  log('relight', r);
+  if (r === null) {
+    await wait(400);
+    await click('Light it here, inside');
+    await wait(500);
+  }
+}
 log('bed', await act('cabin-bed'));
 await wait(300);
-await shot('09-bed-dialog');
-if (route === 'risky') {
-  await click('Leave the camp stove burning for extra heat');
-} else {
-  await click('Sleep until first light');
+await shot('09-bed');
+if (route !== 'risky') {
   await wait(2500);
   log('morning', await state());
   await shot('10-morning');
@@ -269,18 +276,14 @@ if (route === 'risky') {
   log('after transmit', phase);
   if (phase === 'grounded') {
     await wait(1000);
-    log('hut', await act('hut-wait'));
-    await wait(300);
-    const rest = await page.evaluate(() => [...document.querySelectorAll('.modal button')].map((b) => b.textContent));
-    log('rest options', rest);
-    if (rest.some((t) => /Rest until dusk/.test(t))) {
-      await click(/Rest until dusk/);
-      await wait(2000);
-      log('hut', await act('hut-wait'));
-      await wait(300);
+    // No dialog: in daylight the hut rests until dusk, then E again sleeps until morning.
+    const hutPrompt = () => page.evaluate(() => window.__LT__.interactions.list.find((i) => i.id === 'hut-wait')?.prompt() ?? '');
+    for (let i = 0; i < 3 && /^Rest/.test(await hutPrompt()); i++) {
+      log('hut rest', await act('hut-wait'));
+      await wait(2500);
     }
     await shot('14b-second-night');
-    await click('Sleep until first light');
+    log('hut', await act('hut-wait'));
     await wait(3000);
     log('second morning', await state());
     // The crew takes off about 20 game minutes after first light.

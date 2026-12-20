@@ -638,7 +638,6 @@
         const a = D.faceAngles(D._b.x, D._b.y, D._b.z);
         D.look(a.yaw, a.pitch + 0.3, 2);
         if (Math.abs(t - 0.8) < 0.009) D.interact('cabin-bed');
-        if (Math.abs(t - 4.0) < 0.009) D.clickButton('Sleep until first light');
       },
     },
     // Morning: the generator, dug out, a new plug, fuel from the old camp, and it starts.
@@ -901,10 +900,8 @@
         try { D.clickButton('Step away'); } catch {}
         await D.advance(1);
         if (g.mission.heliPhase === 'grounded') {
+          for (let i = 0; i < 3 && /^Rest/.test(g.interactions.list.find((x) => x.id === 'hut-wait').prompt()); i++) { D.interact('hut-wait'); await D.advance(2.5); await D.advanceUntil(() => g.state === 'playing', 30); }
           D.interact('hut-wait');
-          await D.advance(0.5);
-          try { D.clickButton(/Rest until dusk/); await D.advance(2.5); D.interact('hut-wait'); await D.advance(0.5); } catch {}
-          D.clickButton('Sleep until first light');
           await D.advanceUntil(() => g.state === 'playing' && !g.modals.current, 30);
           await D.advance(3);
           g.env.skip(21);

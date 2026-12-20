@@ -1,5 +1,6 @@
 /** Modal overlays: the printed map and generic choice dialogs (there is no backpack screen: everything is on the hotbar). */
 import { h, clear, dismiss } from './dom';
+import { LANDMARKS } from '../world/Layout';
 import { MapRenderer } from './MapRenderer';
 
 export interface DialogOption {
@@ -58,33 +59,40 @@ export class Modals {
     view.width = view.height = S;
     const g = view.getContext('2d')!;
     g.drawImage(c, 0, 0);
-    // The objective: an orange ring with its name.
+    const halo = (text: string, x: number, y: number, color: string) => {
+      g.lineWidth = 4;
+      g.strokeStyle = 'rgba(239, 233, 215, 0.95)';
+      g.strokeText(text, x, y);
+      g.fillStyle = color;
+      g.fillText(text, x, y);
+    };
+    // The objective: a soft orange disc under the print, and "Objective" (or its name, off a landmark) beside it.
     if (target) {
       const [tx, ty] = MapRenderer.toPx(target.x, target.z, S);
       g.save();
-      g.fillStyle = 'rgba(217, 115, 59, 0.18)';
+      g.globalCompositeOperation = 'multiply';
+      const grad = g.createRadialGradient(tx, ty, 4, tx, ty, 30);
+      grad.addColorStop(0, 'rgba(232, 128, 64, 0.75)');
+      grad.addColorStop(0.7, 'rgba(232, 128, 64, 0.45)');
+      grad.addColorStop(1, 'rgba(232, 128, 64, 0)');
+      g.fillStyle = grad;
       g.beginPath();
-      g.arc(tx, ty, 34, 0, Math.PI * 2);
+      g.arc(tx, ty, 30, 0, Math.PI * 2);
       g.fill();
-      g.strokeStyle = '#d9733b';
-      g.lineWidth = 4;
-      g.setLineDash([10, 6]);
-      g.beginPath();
-      g.arc(tx, ty, 34, 0, Math.PI * 2);
-      g.stroke();
-      g.setLineDash([]);
-      g.font = '700 19px "Helvetica Neue", Arial, sans-serif';
-      const label = `OBJECTIVE · ${target.label}`;
+      g.restore();
+      g.save();
+      const onLandmark = LANDMARKS.some((l) => l.name === target.label && Math.hypot(l.x - target.x, l.z - target.z) < 6);
+      const label = onLandmark ? 'Objective' : target.label;
+      g.font = '600 14px "Helvetica Neue", Arial, sans-serif';
+      g.textBaseline = 'middle';
+      g.textAlign = 'center';
       const w = g.measureText(label).width;
-      const lx = Math.min(S - w - 16, Math.max(12, tx - w / 2));
-      const ly = ty - 46 < 30 ? ty + 62 : ty - 46;
-      g.fillStyle = 'rgba(230, 223, 202, 0.92)';
-      g.fillRect(lx - 6, ly - 19, w + 12, 26);
-      g.fillStyle = '#a84f1f';
-      g.fillText(label, lx, ly);
+      const above = ty - 36 > 40;
+      const lx = Math.min(S - w / 2 - 20, Math.max(w / 2 + 20, tx));
+      halo(label, lx, above ? ty - 36 : ty + 38, '#a84f1f');
       g.restore();
     }
-    // You: an arrow pointing the way you face.
+    // You: a small arrow pointing the way you face.
     {
       const [px, py] = MapRenderer.toPx(you.x, you.z, S);
       const dx = -Math.sin(you.yaw);
@@ -92,28 +100,28 @@ export class Modals {
       g.save();
       g.translate(px, py);
       g.rotate(Math.atan2(dx, -dy));
-      g.fillStyle = 'rgba(178, 34, 34, 0.18)';
       g.beginPath();
-      g.arc(0, 0, 24, 0, Math.PI * 2);
-      g.fill();
-      g.beginPath();
-      g.moveTo(0, -20);
-      g.lineTo(13, 14);
-      g.lineTo(0, 7);
-      g.lineTo(-13, 14);
+      g.moveTo(0, -14);
+      g.lineTo(9, 10);
+      g.lineTo(0, 5);
+      g.lineTo(-9, 10);
       g.closePath();
-      g.fillStyle = '#b22222';
-      g.strokeStyle = '#fff8ea';
-      g.lineWidth = 3;
+      g.fillStyle = '#b3261e';
+      g.strokeStyle = '#f6f1e3';
+      g.lineWidth = 2.5;
+      g.lineJoin = 'round';
       g.stroke();
       g.fill();
       g.restore();
-      g.font = '700 17px "Helvetica Neue", Arial, sans-serif';
-      g.fillStyle = '#7a1414';
-      g.fillText('YOU', px + 22, py + 6);
     }
     const sheet = h('div', { class: 'map-sheet' }, view);
-    const info = h('div', { style: 'display:flex;justify-content:space-between;margin-top:10px;font:11px var(--mono);color:var(--muted);letter-spacing:0.08em' }, h('span', {}, target ? 'ARROW = YOU · RING = OBJECTIVE' : 'ARROW = YOU'), h('span', {}, heading === null ? 'NO COMPASS' : `COMPASS ${String(Math.round(heading)).padStart(3, '0')}°`), h('span', {}, 'M / ESC TO CLOSE'));
+    const info = h(
+      'div',
+      { class: 'map-info' },
+      h('span', {}, target ? 'Red arrow: you · Orange: objective' : 'Red arrow: you'),
+      h('span', {}, heading === null ? 'No compass' : `Compass ${String(Math.round(heading)).padStart(3, '0')}°`),
+      h('span', {}, 'M or Esc to close'),
+    );
     this.mount('map', h('div', {}, sheet, info));
   }
 

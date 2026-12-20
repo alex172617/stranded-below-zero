@@ -206,6 +206,8 @@ export class Game {
       }
     };
     this.mapRenderer = new MapRenderer(this.world.hf);
+    // Print the map now: the 3D map sheet (on the cabin table, in your hands) carries the same print.
+    this.mapRenderer.baseMap(1000);
     // Winter: settle snow on every outdoor material, but never inside buildings.
     snowAll(this.world.group);
     this.world.structures.shelters.slice(0, MAX_SHELTERS).forEach((sh, i) => {
@@ -696,6 +698,13 @@ export class Game {
     this.hud.setPrompt(null);
     this.intentionalUnlock = true;
     this.input.unlock();
+  }
+
+  /** Hold the game still (a sleep or rest fade) without a dialog or releasing the mouse. */
+  pauseQuiet() {
+    if (this.state !== 'playing') return;
+    this.state = 'modal';
+    this.hud.setPrompt(null);
   }
 
   resumeFromModal() {

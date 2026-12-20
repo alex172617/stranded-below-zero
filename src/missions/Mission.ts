@@ -442,14 +442,14 @@ export class Mission {
     I.add({
       id: 'cabin-bed', position: this.anchorPos('cabin-bunk'), radius: 0.6,
       enabled: () => true,
-      prompt: () => (!this.restIsOvernight() ? 'Rest a while' : this.g.env.lightLevel() === 'day' ? 'Wait out the storm here' : 'Bed down for the night'),
-      action: () => this.restDialog('cabin'),
+      prompt: () => (!this.restIsOvernight() ? (this.restMinutes() > 30 ? `Rest until dusk (about ${Math.round(this.restMinutes() / 60)} h)` : 'Rest 30 minutes') : 'Sleep until morning'),
+      action: () => this.rest('cabin'),
     });
     I.add({
       id: 'hut-wait', position: this.anchorPos('tower-panel').add(new THREE.Vector3(0, -0.6, 0)), radius: 0.7, reach: 2.5,
       enabled: () => this.restIsOvernight() || this.heldOver,
-      prompt: () => (this.restIsOvernight() ? 'Wait out the night in the hut (no stove)' : 'Rest in the hut until dark (no stove)'),
-      action: () => this.restDialog('hut'),
+      prompt: () => (this.restIsOvernight() ? 'Wait out the night in the hut (no stove)' : this.restMinutes() > 30 ? `Rest in the hut until dusk (about ${Math.round(this.restMinutes() / 60)} h, no stove)` : 'Rest 30 minutes (no stove)'),
+      action: () => this.rest('hut'),
     });
     I.add({
       id: 'camp-notes', position: this.anchorPos('camp-notes'), radius: 0.35, enabled: () => true,
@@ -1184,45 +1184,22 @@ export class Mission {
     return env.time < this.nextWake - 30 && env.time > this.nextWake - 20 * 60 && (env.lightLevel() !== 'day' || env.grounded());
   }
 
-  private restDialog(where: 'cabin' | 'hut') {
+  /** Minutes of rest the bed gives before nightfall: until dusk while waiting for the flight, else half an hour. */
+  private restMinutes(): number {
+    const toDusk = Math.round(this.g.env.minutesUntilDark()) - 25;
+    return this.heldOver && toDusk > 30 ? toDusk : 30;
+  }
+
+  /** The bed (or the hut): sleep until morning once it is night, otherwise rest a while. No dialog. */
+  private rest(where: 'cabin' | 'hut') {
     const g = this.g;
-    const env = g.env;
-    const inv = g.inventory;
-    const s = g.survival;
-    g.pauseForModal();
+    g.pauseQuiet();
     if (!this.restIsOvernight()) {
-      const options = [
-        { label: 'Rest 30 minutes', primary: true, action: () => this.shortRest(30) },
-        { label: 'Keep going', action: () => g.resumeFromModal() },
-      ];
-      // Waiting for tomorrow's flight: the night can only be slept once it is dark.
-      const toDusk = Math.round(env.minutesUntilDark()) - 25;
-      if (this.heldOver && toDusk > 30) options.splice(1, 0, { label: `Rest until dusk (about ${Math.round(toDusk / 60)} h; the stove keeps burning)`, primary: false, action: () => this.shortRest(toDusk) });
-      const facts: [string, string][] = [['Time', env.clock()], ['Until dark', `${Math.max(0, Math.round(env.minutesUntilDark()))} min`]];
-      const text = ['Resting restores your strength, but daylight is short. In December the sun is up for only about five and a half hours here.'];
-      g.modals.dialog('Rest a while', text, facts, options);
+      this.shortRest(this.restMinutes());
       return;
     }
-    const hours = this.hoursUntilMorning();
-    const fuelHours = where === 'cabin' && this.stoveLit ? this.stoveFuel + this.woodbox * LOAD_HOURS : 0;
-    const facts: [string, string][] = [
-      ['Time', `${env.clock()} · ${env.condition()}`],
-      ['Night ahead', `about ${Math.round(hours)} hours until first light`],
-      ['Stove', where === 'hut' ? 'none in the hut' : this.stoveLit ? `lit · fuel for about ${Math.round(fuelHours)} h${inv.has('firewood') ? ` (+${inv.count('firewood') * LOAD_HOURS} h you are carrying: add it first)` : ''}` : 'not lit'],
-      ['Clothing', s.wetness > 30 ? `damp (${Math.round(s.wetness)}% wet)` : 'dry'],
-      ['Food & water', `${s.energy >= 55 ? 'fed' : 'hungry'} · ${s.hydration >= 55 || inv.water.liters >= 0.5 ? 'water on hand' : 'thirsty, little water'}`],
-    ];
-    const options = [
-      { label: 'Sleep until first light', primary: true, action: () => this.overnight(where, false) },
-      { label: 'Not yet', action: () => g.resumeFromModal() },
-    ];
-    if (where === 'cabin' && inv.has('campstove')) options.splice(1, 0, { label: 'Leave the camp stove burning for extra heat', primary: false, action: () => this.overnight(where, true) });
-    g.modals.dialog(
-      where === 'hut' ? 'Wait out the night' : env.lightLevel() === 'day' ? 'Wait out the storm' : 'Bed down for the night',
-      [where === 'cabin' ? `Wind hammers the walls.${env.lightLevel() === 'day' ? ' The blizzard will last into the night, and darkness comes early.' : ''} Whatever you have ready now is what you will have until morning.` : 'The equipment hut keeps the wind off, but there is no heat.'],
-      facts,
-      options,
-    );
+    // A camp stove left burning indoors stays burning while you sleep.
+    this.overnight(where, where === 'cabin' && this.campStoveT > 0 && this.campStoveWhere === 'cabin');
   }
 
   private shortRest(minutes: number) {

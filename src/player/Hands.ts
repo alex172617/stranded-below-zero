@@ -1109,13 +1109,13 @@ export class Hands {
         }
         case 'map': {
           if (this.mapObj) {
-            this.mapObj.position.set(0, -0.55 + k * 0.42, -0.44);
+            this.mapObj.position.set(0, -0.5 + k * 0.42, -0.52);
             this.mapObj.rotation.set(1.15, 0, 0);
             this.mapObj.updateMatrix();
             rp = lp = this.gripPose('map', s.handwear);
             for (const [P, side] of [[R, 1], [L, -1]] as const) {
               // Each hand holds a side edge: fingers behind the sheet, thumb in front (sheet frame: x toward the map centre, y out of the back).
-              const T = new THREE.Matrix4().compose(new THREE.Vector3(0.115, 0.003, 0.055), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.35)), new THREE.Vector3(1, 1, 1));
+              const T = new THREE.Matrix4().compose(new THREE.Vector3(0.148, 0.004, 0.07), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.35)), new THREE.Vector3(1, 1, 1));
               T.premultiply(this.mapObj.matrix);
               this.handTo(P, side, 'map', T);
             }

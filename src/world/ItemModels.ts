@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import type { Assets } from '../core/Assets';
+import { MapRenderer } from '../ui/MapRenderer';
 
 const std = (color: number, rough = 0.6, metal = 0, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
@@ -56,6 +57,58 @@ function labelTexture(text: string, bg: string, fg: string): THREE.CanvasTexture
   return t;
 }
 
+/** The printed map as a texture, kept current when the map is drawn for a new world. */
+let mapTex: THREE.CanvasTexture | null = null;
+function mapTexture(): THREE.Texture {
+  if (!mapTex) {
+    const blank = document.createElement('canvas');
+    blank.width = blank.height = 4;
+    const bg = blank.getContext('2d')!;
+    bg.fillStyle = '#efe9d7';
+    bg.fillRect(0, 0, 4, 4);
+    mapTex = new THREE.CanvasTexture(MapRenderer.print.canvas ?? blank);
+    mapTex.colorSpace = THREE.SRGBColorSpace;
+    mapTex.anisotropy = 8;
+    MapRenderer.print.listeners.add((c) => {
+      mapTex!.image = c;
+      mapTex!.needsUpdate = true;
+    });
+  }
+  return mapTex;
+}
+
+/** An open map sheet, 0.32 m square, printed side up (north toward -z), creased down the middle. */
+function mapSheet(): THREE.Group {
+  const W = 0.32;
+  const sheet = new THREE.Group();
+  const print = new THREE.MeshStandardMaterial({ map: mapTexture(), roughness: 0.92 });
+  const back = std(0xe4ddc8, 0.95);
+  const crease = 0.07; // each half tilts up this much (radians) from the fold
+  for (const side of [-1, 1]) {
+    // Half the sheet, with half the print on it.
+    const geo = new THREE.PlaneGeometry(W / 2, W, 1, 6);
+    const uv = geo.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5 + (side > 0 ? 0.5 : 0));
+    // A gentle curl along its length, as paper lies.
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.004 * Math.cos((pos.getY(i) / W) * Math.PI));
+    geo.computeVertexNormals();
+    geo.rotateX(-Math.PI / 2);
+    geo.translate((side * W) / 4, 0, 0);
+    const half = new THREE.Group();
+    const front = new THREE.Mesh(geo, print);
+    const rear = new THREE.Mesh(geo, back);
+    rear.material.side = THREE.BackSide;
+    front.receiveShadow = rear.receiveShadow = true;
+    front.castShadow = true;
+    half.add(front, rear);
+    half.rotation.z = side * crease;
+    half.position.y = 0.002;
+    sheet.add(half);
+  }
+  return sheet;
+}
+
 /** A prop built by a Python script in headless Blender (scripts/blender/items.py): a clone of its root node, casting shadows. */
 async function blenderProp(assets: Assets, file: string): Promise<THREE.Object3D | null> {
   const gl = await assets.gltf(file);
@@ -99,12 +152,8 @@ export async function makeItemModel(id: string, assets: Assets): Promise<THREE.O
       break;
     }
     case 'map': {
-      const paper = mesh(new THREE.BoxGeometry(0.28, 0.006, 0.2), std(0xe2dcc8, 0.9), 0, 0.003, 0);
-      const fold = mesh(new THREE.BoxGeometry(0.004, 0.0065, 0.2), std(0xbdb6a0, 0.9), 0, 0.003, 0);
-      const t = labelTexture('TOPO MAP', '#e2dcc8', '#2e4f3b');
-      const label = mesh(new THREE.PlaneGeometry(0.12, 0.06), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }), 0.06, 0.0075, 0.04);
-      label.rotation.x = -Math.PI / 2;
-      g.add(paper, fold, label);
+      // The station's printed topographic map (the same print the map view shows), open, with a soft centre fold.
+      g.add(mapSheet());
       break;
     }
     case 'battery': {
