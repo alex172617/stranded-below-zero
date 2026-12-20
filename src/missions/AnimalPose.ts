@@ -14,7 +14,7 @@
  */
 import * as THREE from 'three';
 
-export type Act = '' | 'threat' | 'strike' | 'brace' | 'bite' | 'sniff';
+export type Act = '' | 'threat' | 'strike' | 'brace' | 'bite' | 'sniff' | 'stagger' | 'die';
 type Rot = [number, number];
 interface Pose {
   rot: Record<string, Rot>;
@@ -23,7 +23,10 @@ interface Pose {
 }
 
 /** Parents before children. */
-const ORDER = ['hips', 'pelvis_L', 'pelvis_R', 'chest', 'neck1', 'neck2', 'head', 'ear_L', 'ear_R', 'humerus_L', 'humerus_R', 'radius_L', 'radius_R'];
+const ORDER = [
+  'hips', 'pelvis_L', 'pelvis_R', 'femur_L', 'femur_R', 'tibia_L', 'tibia_R', 'mt_L', 'mt_R',
+  'chest', 'neck1', 'neck2', 'head', 'ear_L', 'ear_R', 'humerus_L', 'humerus_R', 'radius_L', 'radius_R', 'mc_L', 'mc_R',
+];
 const D2R = Math.PI / 180;
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
@@ -41,6 +44,20 @@ export const STRIKE_HIT = 0.5;
 /** Length of one bite (s), and when in it the jaws close. */
 export const BITE_PERIOD = 0.9;
 export const BITE_HIT = 0.45;
+
+/** Seconds from a fatal hit's last stride to lying still on its side. */
+export const DOWN_TIME = 3.4;
+
+/**
+ * How far a shot animal has gone down, `t` seconds after its legs give way
+ * (each 0..1): a heart-lung hit stumbles, the front legs fold and it drops to
+ * its knees and chest, the hind legs fold and it lies on its chest, then it
+ * rolls onto its side and goes still. Wildlife moves the body with the same
+ * curves, so the legs and the body stay together.
+ */
+export function downCurve(t: number) {
+  return { front: sm(0.1, 0.8, t), hind: sm(0.7, 1.6, t), side: sm(1.85, 3.2, t) };
+}
 
 /** Ears laid back flat against the head and neck (k: 0..1). They stand out to the sides, so they swing back about the up axis. */
 function ears(rot: Record<string, Rot>, k: number) {
@@ -106,6 +123,40 @@ function pose(act: Act, t: number, kind: string): Pose {
       const side = Math.floor(t / BITE_PERIOD) % 2 ? 'L' : 'R';
       rot['humerus_' + side] = [40 * wind - 10 * lunge, 0];
       rot['radius_' + side] = [-60 * wind, 0];
+      break;
+    }
+    case 'stagger': {
+      // The last strides of a fatal hit: head going down, the front legs starting to fail.
+      const k = sm(0, 0.5, t);
+      rot.neck1 = [-16 * k, 0];
+      rot.head = [-6 * k, 0];
+      rot.humerus_L = [-6 * k, 0];
+      rot.radius_L = [10 * k, 0];
+      ears(rot, 0.4 * k);
+      break;
+    }
+    case 'die': {
+      // Legs folding under it as it goes down, then going slack as it lies on its side.
+      const { front, hind, side } = downCurve(t);
+      const tuck = (k: number) => k * (1 - side);
+      const f = tuck(front);
+      const h = tuck(hind);
+      for (const s of ['L', 'R'] as const) {
+        // Front: elbow back, forearm forward, the cannon folded back under it at the knee.
+        rot['humerus_' + s] = [-30 * f + 14 * side, 0];
+        rot['radius_' + s] = [100 * f - 4 * side, 0];
+        rot['mc_' + s] = [-150 * f + 8 * side, 0];
+        // Hind: stifle forward, hock folded, the cannon along the ground.
+        rot['femur_' + s] = [45 * h - 14 * side, 0];
+        rot['tibia_' + s] = [-100 * h - 12 * side, 0];
+        rot['mt_' + s] = [80 * h + 16 * side, 0];
+      }
+      rot.hips = [0, 0];
+      // The head sags as it goes down but is held off the snow while it lies on its
+      // chest; on its side the neck lies stretched out along the snow.
+      rot.neck1 = [(-6 * front + 22 * hind) * (1 - side) - 30 * side, 0];
+      rot.head = [4 * front * (1 - side) - 10 * side, 0];
+      ears(rot, 0.3);
       break;
     }
     case 'sniff': {

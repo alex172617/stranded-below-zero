@@ -117,6 +117,8 @@ export class Screens {
 
   showPause(v: boolean, blocked?: string) {
     clear(this.pause);
+    // The HUD and captions fade out behind the pause menu, and back in on resume.
+    document.body.classList.toggle('paused', v);
     if (v && blocked) {
       // Save and Quit could not save at this moment: say why, and offer the choices.
       const last = this.lastSave();
@@ -343,7 +345,7 @@ export class Screens {
       'How to Play',
       h('h2', { class: 'section' }, 'Controls'),
       h('div', { class: 'keys' }, ...k('W A S D', 'Move'), ...k('Mouse', 'Look'), ...k('Shift', 'Sprint (uses stamina)'), ...k('Space', 'Jump'), ...k('C', 'Crouch (keep still: play dead)'), ...k('E', 'Interact with what you look at; otherwise use the item in your hand (drink, eat, fire the rifle...); on the ground, fight back if a bear attack goes on'), ...k('F', 'Flashlight'), ...k('1 – 9', 'Take an item in hand; the same number again puts it away (everything you carry is here)'), ...k('X', 'Put away what you hold'), ...k('Q', 'Drop the item in your hand (Shift: the stack)'), ...k('M', 'Map (once found)'), ...k('G', 'Raise compass'), ...k('Esc', 'Pause')),
-      h('p', { style: 'font-size:12px;color:var(--muted)' }, 'The rifle (once found): press its slot number and it comes up to your shoulder, aimed through the scope; aim with the mouse or trackpad, E (or left click) to shoot, R to load. Standing still, hold Shift to hold your breath and steady it; Shift while walking lowers the rifle so you can run.'),
+      h('p', { style: 'font-size:12px;color:var(--muted)' }, 'The rifle (once found): press its slot number to take it in hand. You carry it low while you move; stand still and it comes up to your shoulder, aimed through the scope. Aim with the mouse or trackpad, E (or left click) to shoot, R to load. Hold Shift while aiming to hold your breath and steady it.'),
       h('h2', { class: 'section' }, 'Your situation'),
       h('p', {}, 'Survive three days, get word out, and get out safely. Day 1: shelter and heat first, at the ranger cabin and its stove; then purified water, game you hunt and cook, firewood, and the first night. Day 2: at first light, find Relay Tower 3 across the river (it is on your map, M) and learn what is broken; fetch the fuse, a spark plug and fuel, repair the relay and send a distress call; the weather holds the helicopter, so get ready for the blizzard that night. Day 3: hear the extraction coordinates, walk to the Landing Clearing, signal the helicopter with a flare and climb aboard.'),
       h('p', {}, 'There are no markers in the world. Use trail signs, landmarks and your compass; once you find the map (M), it shows where you are, which way you face, and circles where your objective sends you. Whiteout snow hides the trail; deep snow off it is slow and tiring.'),

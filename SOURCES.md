@@ -50,8 +50,15 @@ Game mechanics (body heat, insulation values, frostbite meter, stove fuel, carbo
 | Alaska Department of Fish and Game | Hunter Education Online Teaching Guide (PDF) | https://www.adfg.alaska.gov/static/education/hunter/instructor/pdfs/mz_online_teaching_guide.pdf |
 | Alaska Department of Fish and Game | Common Wildlife Diseases and Parasites (PDF) | https://adfg.alaska.gov/static/species/nonnative/pets/pdfs/common_wildlife_diseases_parasites.pdf |
 | Cornell LII (copy of Alaska Administrative Code) | 5 AAC 92.410 Taking game in defense of life or property | https://www.law.cornell.edu/regulations/alaska/5-AAC-92.410 |
+| Alaska Department of Fish and Game | 2026-2027 Alaska Hunting Regulations (PDF, effective July 1, 2026 through June 30, 2027) | https://www.adfg.alaska.gov/static/regulations/wildliferegulations/pdfs/regulations_complete.pdf |
+| Alaska Department of Fish and Game | Small Game Hunting – Permit Requirements | https://www.adfg.alaska.gov/index.cfm?adfg=huntlicense.smallgame |
+| Cornell LII (copy of Alaska Administrative Code) | 5 AAC 92.220 Salvage of game meat, furs, and hides | https://www.law.cornell.edu/regulations/alaska/5-AAC-92.220 |
+| Cornell LII (copy of Alaska Administrative Code) | 5 AAC 92.400 Emergency taking of game | https://www.law.cornell.edu/regulations/alaska/5-AAC-92.400 |
+| Cornell LII (copy of Alaska Administrative Code) | 5 AAC 92.990 Definitions | https://www.law.cornell.edu/regulations/alaska/5-AAC-92.990 |
 
 The bear, hunting and firearm pages were added on 2026-12-18 for the rifle, hunting and grizzly features. The ADF&G aggressive-moose page was added, and the ADF&G and NPS bear pages re-read, on 2026-12-20 for the reworked moose and bear attacks. The moose rack card PDF could not be text-extracted on that date; its quotes below are from the earlier reading.
+
+The hunting-regulations PDF, the small game page and the three 5 AAC pages were added on 2026-12-20 for the legal note shown after butchering. Their text was downloaded and extracted directly (the PDF with a PDF text library), not through the automated page reader, and the quotes were copied from that text. The PDF's page numbers are given with the quotes.
 
 The Army manual and the ADF&G PDFs were added on 2026-12-18 for the fire, snare and wildlife features. Their text was extracted from the downloaded PDFs (the hares PDF was read page by page). The Army manual is a third-party reprint of a 1992 field manual that has since been superseded; it is used only for the basic points quoted below, and a current official edition should be checked before publishing.
 
@@ -129,6 +136,14 @@ The Army manual and the ADF&G PDFs were added on 2026-12-18 for the fire, snare 
 
 **Bear killed in defense of life** (5 AAC 92.410, read on the Cornell LII copy): taking game in defense of life is allowed only if not provoked and all other practicable means have been used; the hide, skull and claws of a bear must be salvaged and the department notified. The game mentions only that such a bear must be reported and its hide and skull handed in.
 
+**Hunting law: license, seasons, salvage** (read 2026-12-20; ADF&G 2026-2027 Alaska Hunting Regulations; ADF&G small game page; 5 AAC 92.220, 92.400 and 92.990 on the Cornell LII copy)
+- License (regulations, pp. 9–10): "Alaska residents ages 17 years or younger are not required to possess a license to hunt. Alaska residents ages 18 years or older must possess a valid license to hunt." / "All nonresidents, regardless of age, must have appropriate licenses and big game locking-tags." ADF&G small game page: "Residents simply require a hunting license and non-residents can either purchase a hunting license or opt for the less expensive small game only license."
+- Bag limits (regulations, p. 16): "The bag limit is the maximum number of animals of any one game species a person may take during a regulatory year." / "Bag limits are assigned by unit or portions of units." Seasons and limits are set unit by unit in the unit tables of the same book.
+- Salvage (regulations, p. 22): "Edible meat in all cases must be salvaged" / "Wanton waste of big game meat is an extremely serious offense punishable by a fine of up to $10,000 and 1 year in jail." / "You must salvage all the edible meat of bison, caribou, Dall sheep, deer, elk, moose, mountain goat, muskox, and spring black bear, for which seasons and bag limits exist." / "Salvage of meat means to transport the edible meat to the location where it will be processed for human consumption." / edible meat is the neck, brisket, ribs, "front quarters as far as the distal joint of the radius-ulna (knee)", "hindquarters as far as the distal joint of the tibia-fibula (hock)" and the meat along the backbone; "You are not required to salvage the meat of the head, guts, bones, sinew" (also 5 AAC 92.220(d): "A person taking game not listed in (a) of this section shall salvage for human consumption all edible meat, as defined in 5 AAC 92.990.").
+- Snowshoe hare (regulations, p. 141, small game table): "Hunters must salvage the hide or meat of snowshoe hare." / "Units 6–8, 10-13, 14B, 15-16, 19-21, 24-26: No limit ... no closed season" (Units 1–5 and 14C: "Five per day", Sept 1–Apr 30; Unit 14A: "Five per day", no closed season). 5 AAC 92.990: "\"small game\" means all species of grouse, hare, other than Belgian hare, ptarmigan, waterfowl, crane, and snipe". 5 AAC 92.220(a)(1) lists "the hide or meat of a ... snowshoe hare".
+- Food in a dire emergency (regulations, p. 16): "If you are in a remote area and unintentionally run out of food and cannot expect to get food from another source soon enough, you may kill wildlife for food to save your life or prevent permanent health problems. If this happens, you must salvage all meat and surrender what is left to the state after your rescue. You will be asked to fill out a statement about the circumstances." 5 AAC 92.400: "Nothing in 5 AAC prohibits a person from taking game for food during a closed season in case of dire emergency, as defined in 5 AAC 92.990." / "If it is reasonably possible to do so, the person taking game under this section shall salvage all edible portions of the meat, and shall deliver to the department all portions surplus to the alleviation of the dire emergency." 5 AAC 92.990(a)(22): a dire emergency is when a person "(A) is in a remote area; (B) is involuntarily experiencing an absence of food required to sustain life; (C) will be unable to perform the functions necessary for survival, leading to a high risk of death or serious and permanent health problems, if wild game food is not immediately taken and consumed; and (D) cannot expect to obtain other food sources in time to avoid the consequences described in (C) of this paragraph".
+- The game says only that, outside a real emergency, hunting needs a license, an open season and a bag limit, and that the edible meat (for a hare, the hide or meat) must be salvaged.
+
 **Carried over from STRANDED** (read 2026-12-17): water treatment (CDC), S.T.O.P. (USDA Forest Service, Mt. Hood), not relying on cell coverage (NPS Hike Smart).
 
 ## Not verified (not used in the game)
@@ -141,6 +156,9 @@ The Army manual and the ADF&G PDFs were added on 2026-12-18 for the fire, snare 
 - "Don't shoot running animals" as an explicit rule (not found in the pages read). The game does not state it.
 - How gloves or mittens affect handling a rifle (not found). The slower loading in mittens is a game value.
 - Exactly when bull moose drop their antlers (not on the ADF&G moose page that was read). The game's moose is a cow, which has no antlers in any season.
+- The text of the wanton waste statute, AS 16.30.010 (the Alaska Legislature and Justia sites refused the page reader on 2026-12-20). The game relies only on the ADF&G regulations book and 5 AAC 92.220 for salvage, and does not quote the statute or its penalties.
+- Whether moose or caribou season is open in late December in the game's area, and which game management unit the fictional valley (about 62° N, south of the Alaska Range) would fall in. The game does not say whether a season is open, only that hunting needs one.
+- Whether the player's situation in the game would count as a "dire emergency" under 5 AAC 92.990 (the station has food, and rescue is due in three days). The game does not claim it does.
 
 ## Where sources differ
 
@@ -151,7 +169,7 @@ The Army manual and the ADF&G PDFs were added on 2026-12-18 for the fire, snare 
 
 - Fire, snare and moose behavior in the game are simplified (burn times, catch odds, how close a moose tolerates you, how often a charge is a bluff, how far it chases, how long it stomps, what counts as a safe distance). They are labeled as game values in the report.
 - Grizzly and rifle behavior are simplified: when the bear notices you, follows, bluffs or charges, how short of you a bluff stops, how long an attack lasts, when an attack counts as prolonged and how many blows drive it off, how far it must be before you can safely move, injuries, rifle sway, damage, and how far a hit animal runs are all game values.
-- 5 AAC 92.410 was read on the Cornell LII copy, not checked against the official Alaska Legislature text. Hunting outside an emergency needs a license and follows seasons and bag limits; the game does not teach hunting regulations.
+- 5 AAC 92.410, 92.220, 92.400 and 92.990 were read on the Cornell LII copy, not checked against the official Alaska Legislature text. Hunting outside an emergency needs a license and follows seasons and bag limits (see **Hunting law** above); the game gives one short note on this and does not teach hunting regulations.
 - The Army manual used is an unofficial reprint of a superseded edition (see the note under "Pages used").
 
 - The distress-message checklist (exact location, accurate condition, clear request) is the game's own scoring rule. It is not cited to a source.

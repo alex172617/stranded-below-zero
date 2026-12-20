@@ -393,6 +393,88 @@
       },
     },
 
+    // Over the station at first light: a slow, high arc above the cabin clearing toward the river.
+    est_dawn: {
+      session: 'est',
+      frames: 720,
+      async setup() {
+        const g = G();
+        g.env.time = 10.4 * 60;
+        g.env.setPreset('clear', true);
+        await D.advance(0.5);
+      },
+      frame(D, t) {
+        const k = ease(t / 12);
+        const c = D.L('cabin');
+        const a = lerp(2.2, 1.4, k), r = lerp(70, 58, k);
+        const x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r;
+        D.silence();
+        G().heli.root.visible = false;
+        const fx = c.x - Math.sin(a) * 420, fz = c.z - Math.cos(a) * 420;
+        D.cam(x, D.h(c.x, c.z) + lerp(46, 40, k), z, fx, D.h(c.x, c.z) + 20, fz, 52);
+      },
+    },
+    // The river at midday: drifting downstream toward the old footbridge, low over the ice.
+    est_river: {
+      session: 'est',
+      frames: 720,
+      async setup() {
+        const g = G();
+        g.env.time = 12.2 * 60;
+        g.env.setPreset('clear', true);
+        await D.advance(0.5);
+      },
+      frame(D, t) {
+        const k = ease(t / 12);
+        const B = D.L('bridge');
+        const x = B.x + lerp(-6, -3, k), z = B.z + lerp(48, 26, k);
+        D.silence();
+        G().heli.root.visible = false;
+        D.cam(x, Math.max(D.h(x, z), D.h(B.x, B.z)) + lerp(24, 18, k), z, B.x, D.h(B.x, B.z) + 1, B.z - 6, 50);
+      },
+    },
+    // The ranger cabin at dusk, pulling back and up as the light goes.
+    est_cabin_dusk: {
+      session: 'est',
+      frames: 720,
+      async setup() {
+        const g = G();
+        g.env.time = 16.55 * 60;
+        g.env.setPreset('clear', true);
+        await D.advance(0.5);
+      },
+      frame(D, t) {
+        const k = ease(t / 12);
+        const c = D.L('cabin');
+        const a = lerp(0.6, 0.9, k), r = lerp(40, 56, k);
+        const x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r;
+        D.silence();
+        G().heli.root.visible = false;
+        D.cam(x, D.h(c.x, c.z) + lerp(26, 34, k), z, c.x, D.h(c.x, c.z) + 2.5, c.z, 40);
+      },
+    },
+    // The Landing Clearing under the aurora: a slow tilt up from the snow to the sky.
+    est_lz_aurora: {
+      session: 'est',
+      frames: 720,
+      async setup() {
+        const g = G();
+        g.env.time = 23.5 * 60;
+        g.env.setPreset('clear', true);
+        await D.advance(1);
+      },
+      frame(D, t) {
+        const k = ease(t / 12);
+        const m = D.L('lz');
+        const x = m.x + 14, z = m.z + 10;
+        const yaw = lerp(-2.6, -2.1, k);
+        D.silence();
+        G().heli.root.visible = false;
+        const y = D.h(x, z) + 1.8;
+        D.cam(x, y, z, x + Math.sin(yaw) * 50, y + lerp(4, 30, k), z + Math.cos(yaw) * 50, 62);
+      },
+    },
+
     /* =================================================== Session 2: the story */
     // The helicopter coming in over the forest, seen from the clearing.
     heli_approach: {
@@ -1309,5 +1391,5 @@
       },
     },
   };
-  window.SHOT_ORDER = ['est_aurora', 'est_forest', 'est_valley', 'est_tower', 'heli_approach', 'heli_seat', 'deploy', 'gear', 'trail', 'cabin_arrive', 'stove', 'broadcast1', 'broadcast2', 'snare', 'hare', 'cook', 'bed', 'map', 'bridge', 'tower_walk', 'inspect', 'fell', 'fire', 'panel', 'dispatch', 'blizzard', 'bed2', 'coords', 'evac_walk', 'flare', 'landing', 'outro', 'moose', 'rifle', 'bear', 'bear_down'];
+  window.SHOT_ORDER = ['est_aurora', 'est_forest', 'est_valley', 'est_tower', 'est_dawn', 'est_river', 'est_cabin_dusk', 'est_lz_aurora', 'heli_approach', 'heli_seat', 'deploy', 'gear', 'trail', 'cabin_arrive', 'stove', 'broadcast1', 'broadcast2', 'snare', 'hare', 'cook', 'bed', 'map', 'bridge', 'tower_walk', 'inspect', 'fell', 'fire', 'panel', 'dispatch', 'blizzard', 'bed2', 'coords', 'evac_walk', 'flare', 'landing', 'outro', 'moose', 'rifle', 'bear', 'bear_down'];
 })();

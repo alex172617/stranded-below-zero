@@ -69,7 +69,7 @@ The browser scripts use Playwright with the installed Chrome (`channel: 'chrome'
 | Compass | G |
 | Flashlight | F |
 | Pause | Esc |
-| Rifle, once found: it comes up aimed through the scope while in hand. Load / aim / fire / hold breath (standing still; Shift while walking lowers it to run) | R / mouse or trackpad / E or left mouse / Shift |
+| Rifle, once found: carried low while you move, it comes up to the scope when you stand still. Load / aim / fire / hold breath | R / mouse or trackpad / E or left mouse / Shift |
 
 ## How the winter systems connect
 

@@ -36,7 +36,7 @@ import { LANDMARKS, riverSignedDistance, trailDistance } from '../world/Layout';
 import { Random } from '../core/Random';
 import { addSnow } from '../rendering/Shared';
 import { settle } from '../world/Settle';
-import { PoseLayer, type Act, STRIKE_PERIOD, STRIKE_HIT, BITE_PERIOD, BITE_HIT } from './AnimalPose';
+import { PoseLayer, type Act, STRIKE_PERIOD, STRIKE_HIT, BITE_PERIOD, BITE_HIT, DOWN_TIME, downCurve } from './AnimalPose';
 
 type Kind = 'moose' | 'caribou' | 'hare' | 'grizzly';
 type Mode = 'idle' | 'graze' | 'walk' | 'flee' | 'alert' | 'charge' | 'bluff' | 'maul' | 'leave';
@@ -78,8 +78,12 @@ export interface Animal {
   dead: boolean;
   /** Seconds left running on a fatal hit before it falls. */
   dying: number;
-  /** Falling over (0..1). */
+  /** Going down after a fatal hit (0..1 over DOWN_TIME): stumble, legs fold, onto its chest, onto its side. */
   fall: number;
+  /** Which way it rolls when it goes down: +1 onto its left side (legs to its right), -1 onto its right. */
+  rollSide: number;
+  /** Butchered and covered over with snow. */
+  covered: boolean;
   lastDrop: THREE.Vector3;
 }
 
@@ -98,6 +102,8 @@ const RADIUS: Record<Kind, number> = { moose: 0.9, caribou: 0.6, hare: 0.15, gri
 const HP: Record<Kind, number> = { moose: 100, caribou: 60, hare: 1, grizzly: 150 };
 const DAMAGE = { vital: 100, body: 35 };
 const GRIZZLY_VITAL = 80;
+/** A hare's body for lying down (hares are not shot, but one may be killed). */
+const HARE_SHAPE = { c: [0, 0.13, 0] as [number, number, number], half: [0.07, 0.09, 0.18] as [number, number, number] };
 /**
  * Hit shapes in the animal's own frame (x right, y up, z forward, metres from
  * the feet): the body as an ellipsoid, the heart and lungs as a sphere just
@@ -259,9 +265,10 @@ export class Wildlife {
     const a: Animal = {
       kind, obj, mixer, actions, current: '', pos, yaw: this.rng.range(0, Math.PI * 2), home: pos.clone(), target: null,
       mode: kind === 'hare' ? 'idle' : 'graze', timer: this.rng.range(2, 10), speed: 0, vel: 0, crowd: 0, chargeT: 0,
-      hp: HP[kind], bleed: 0, dead: false, dying: 0, fall: 0, lastDrop: pos.clone(),
+      hp: HP[kind], bleed: 0, dead: false, dying: 0, fall: 0, rollSide: 1, covered: false, lastDrop: pos.clone(),
     };
-    if (kind === 'moose' || kind === 'grizzly') a.pose = new PoseLayer(obj, kind);
+    // Procedural poses: moose and bear for their warnings and attacks; all three for going down when shot.
+    if (kind !== 'hare') a.pose = new PoseLayer(obj, kind);
     this.play(a, kind === 'hare' ? 'idle' : 'graze');
     a.mixer?.setTime(this.rng.range(0, 4));
     this.group.add(obj);
@@ -372,13 +379,52 @@ export class Wildlife {
     a.obj.position.copy(a.pos);
     a.obj.rotation.order = 'YXZ';
     a.obj.rotation.y = a.yaw + Math.PI; // the models face −Z; yaw 0 moves toward +Z
-    if (a.fall > 0) {
-      // Fallen over onto its side, rolled about its long axis; raised by half its
-      // width so the flank rests on the snow instead of in it.
-      const k = a.fall * a.fall * (3 - 2 * a.fall);
-      a.obj.rotation.z = k * (Math.PI / 2) * 0.92;
-      a.obj.position.y += k * (SHAPE[a.kind]?.half[0] ?? 0.3) * 0.85 - k * 0.05;
-    }
+    if (a.fall > 0) this.placeDown(a);
+  }
+
+  /**
+   * A shot animal going down (see downCurve): the shoulders drop as the front
+   * legs fold, then the hips, so it pitches forward onto its chest and levels
+   * out lying on it; then it rolls onto its side. The body turns about its own
+   * middle, which stays over the same spot, at the height that puts the belly
+   * (then the flank) on the snow, and tilts to the lie of the ground under it.
+   */
+  private placeDown(a: Animal) {
+    const sh = SHAPE[a.kind] ?? HARE_SHAPE;
+    // A hare is light and goes straight down.
+    const t = a.fall * DOWN_TIME * (a.kind === 'hare' ? 3 : 1);
+    const { front, hind, side } = downCurve(t);
+    const c1 = sh.c[1];
+    const [w, h, l] = sh.half;
+    const chest = h * 1.08; // middle of the body lying on its chest, legs folded under
+    const drop = c1 - chest;
+    const dF = drop * (0.6 * front + 0.4 * hind);
+    const dH = drop * hind;
+    const pitch = -Math.atan2(dF - dH, l * 1.6);
+    const roll = side * 1.36 * a.rollSide;
+    // Height of the middle above the snow: an ellipse (half-width w, half-height `chest`) rolled by `roll`.
+    const lift = c1 - (dF + dH) / 2 + Math.hypot(chest * Math.cos(roll), w * 1.04 * Math.sin(roll)) - chest;
+    // The ground under it: its middle, and either end and either side for the tilt.
+    const hf = this.g.world.hf;
+    const fx = Math.sin(a.yaw);
+    const fz = Math.cos(a.yaw);
+    const cx = a.pos.x + fx * sh.c[2];
+    const cz = a.pos.z + fz * sh.c[2];
+    const sw = Math.max(w, c1 * 0.45);
+    const hC = hf.height(cx, cz);
+    const hFr = hf.height(cx + fx * l, cz + fz * l);
+    const hBk = hf.height(cx - fx * l, cz - fz * l);
+    // The animal's right is (-fz, fx) (the models face -Z, x to their right).
+    const hR = hf.height(cx - fz * sw, cz + fx * sw);
+    const hL = hf.height(cx + fz * sw, cz - fx * sw);
+    const lying = Math.max(hind, side);
+    const tiltX = lying * Math.atan2(hFr - hBk, 2 * l);
+    const tiltZ = lying * Math.atan2(hR - hL, 2 * sw);
+    const ground = Math.max(hC, (hFr + hBk) / 2, (hR + hL) / 2);
+    const q = a.obj.quaternion.setFromEuler(new THREE.Euler(pitch + tiltX, a.yaw + Math.PI, roll + tiltZ, 'YXZ'));
+    // Place the object so that its body middle (model frame: the models face -Z) lands there.
+    const mid = new THREE.Vector3(-sh.c[0], c1, -sh.c[2]).applyQuaternion(q);
+    a.obj.position.set(cx - mid.x, ground + lift - mid.y, cz - mid.z);
   }
 
   /* ----------------------------------------------------------------- Update */
@@ -391,12 +437,8 @@ export class Wildlife {
       const dz = a.pos.z - p.z;
       const d = Math.hypot(dx, dz);
       if (a.dead) {
-        if (a.fall < 1) {
-          a.fall = Math.min(1, a.fall + dt / 0.9);
-          this.place(a);
-          if (a.fall >= 1) this.m.hunt.addCarcass(a, this.carcassCenter(a));
-        }
-        a.obj.visible = d < 260;
+        if (a.fall < 1) this.goDown(a, d, dt);
+        a.obj.visible = d < 260 && !a.covered;
         continue;
       }
       // Wounded: bleeding, and a trail of blood in the snow.
@@ -412,7 +454,11 @@ export class Wildlife {
           continue;
         }
         if (a.kind === 'grizzly' && (a.mode === 'charge' || a.mode === 'maul')) this.grizzly_(a, d, dt);
-        else this.runOff(a, 0.85);
+        else if (a.dying < 0.8) {
+          // The last strides: it slows, head going down, unsteady.
+          this.runOff(a, 0.4);
+          this.setAct(a, 'stagger');
+        } else this.runOff(a, 0.85);
       } else if (a.kind === 'moose') this.moose_(a, d, dt);
       else if (a.kind === 'caribou') this.caribou(a, d, dt);
       else if (a.kind === 'grizzly') this.grizzly_(a, d, dt);
@@ -594,7 +640,93 @@ export class Wildlife {
     a.speed = 0;
     a.target = null;
     a.fall = 0.001;
+    // It goes over toward the downhill side (on the flat, either way).
+    const n = this.g.world.hf.normal(a.pos.x, a.pos.z);
+    const downRight = -n.x * Math.cos(a.yaw) + n.z * Math.sin(a.yaw);
+    a.rollSide = Math.abs(downRight) > 0.03 ? (downRight > 0 ? -1 : 1) : (Math.floor(a.pos.x * 3.7 + a.pos.z * 1.3) & 1 ? 1 : -1);
+    // Its legs give way: the stride runs down into a stand and the legs fold (AnimalPose 'die').
+    this.play(a, 'idle', 0.6);
+    this.setAct(a, 'die');
     if (a.kind === 'grizzly' && !this.bear.recorded) this.recordBear('shot');
+  }
+
+  /**
+   * Going down (DOWN_TIME): carried a stride or two on by its speed as the legs
+   * fold, then onto its chest and over onto its side. Once it lies still it is
+   * a carcass that can be butchered, and the skeleton is no longer posed.
+   */
+  private goDown(a: Animal, d: number, dt: number) {
+    a.fall = Math.min(1, a.fall + dt / DOWN_TIME);
+    if (a.vel > 0) {
+      a.vel = Math.max(0, a.vel - DECEL[a.kind] * 1.3 * dt);
+      // A bear shot in a charge does not slide on into the person it was charging.
+      if (d < 2) a.vel = 0;
+      let nx = a.pos.x + Math.sin(a.yaw) * a.vel * dt;
+      let nz = a.pos.z + Math.cos(a.yaw) * a.vel * dt;
+      if (a.kind !== 'hare') {
+        const r = this.g.world.collision.resolve(nx, nz, RADIUS[a.kind], a.pos.y + 0.3, a.pos.y + 1.8);
+        nx = r.x;
+        nz = r.z;
+      }
+      if (Math.abs(riverSignedDistance(nx, nz)) > 3 || a.kind === 'hare') {
+        a.pos.x = nx;
+        a.pos.z = nz;
+      } else a.vel = 0;
+    }
+    this.place(a);
+    if (a.mixer) {
+      a.pose?.reset();
+      a.mixer.update(dt);
+    }
+    a.pose?.update(dt, true);
+    if (a.fall >= 1) this.m.hunt.addCarcass(a, this.carcassCenter(a));
+  }
+
+  /**
+   * After the last meat is cut: what is left is covered over with snow, a low
+   * drift where it lay (and nothing more to do there).
+   */
+  coverCarcass(a: Animal) {
+    if (a.covered) return;
+    a.covered = true;
+    a.obj.visible = false;
+    const sh = SHAPE[a.kind] ?? HARE_SHAPE;
+    const center = this.carcassCenter(a);
+    const [, c1] = sh.c;
+    const [w, , l] = sh.half;
+    // Lying on its side, the legs reach out from its belly: the drift is longer than the body and as wide as the legs reach.
+    const geo = new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+    const pos = geo.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      // Lumpy, wind-packed, with a flat foot spreading into the snow around it.
+      const n = 1 + 0.07 * Math.sin(v.x * 5.1 + v.z * 2.3) + 0.05 * Math.sin(v.z * 7.7 - v.x * 3.1);
+      const foot = 1 + 0.25 * (1 - v.y) ** 4;
+      pos.setXYZ(i, v.x * n * foot, v.y * n, v.z * n * foot);
+    }
+    geo.computeVertexNormals();
+    const mound = new THREE.Mesh(geo, this.moundMat());
+    mound.scale.set(Math.max(w * 1.8, c1 * 0.6), w * 1.5, l * 1.3);
+    // Centred a little toward where its legs lay (to its right if it went over onto its left side).
+    const fx = Math.sin(a.yaw);
+    const fz = Math.cos(a.yaw);
+    const off = a.rollSide * c1 * 0.18;
+    const mx = center.x - fz * off;
+    const mz = center.z + fx * off;
+    const ground = (x: number, z: number) => this.g.world.groundHeight(x, z);
+    mound.position.set(mx, ground(mx, mz), mz);
+    mound.rotation.y = a.yaw;
+    mound.castShadow = true;
+    mound.receiveShadow = true;
+    this.group.add(mound);
+    settle(mound, ground, 'sink');
+    mound.position.y -= 0.04;
+  }
+
+  private moundMatCache: THREE.MeshStandardMaterial | null = null;
+  private moundMat() {
+    return (this.moundMatCache ??= addSnow(new THREE.MeshStandardMaterial({ color: 0xcfd6e0, roughness: 0.9 }), { amount: 1, from: -0.4, to: 0.3 }));
   }
 
   /** Middle of the fallen body (for butchering). */

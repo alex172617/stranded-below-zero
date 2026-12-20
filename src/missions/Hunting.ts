@@ -60,6 +60,8 @@ export class Hunting {
   private puffs: { mesh: THREE.Mesh; t: number }[] = [];
   private carcasses: Carcass[] = [];
   private told = { carry: false, range: false, safe: false, iced: false };
+  /** Seconds the player has stood still (the rifle comes up after a moment). */
+  private stillT = 0;
 
   constructor(private g: Game, private m: Mission) {
     this.flash = g.borrowPointLight(0xffc27a, 14, 2);
@@ -104,7 +106,7 @@ export class Hunting {
     }
     const ammo = g.inventory.count('ammo');
     if (this.mag === 0) return ammo > 0 ? `Rifle ready, but unloaded. Press R to load (${ammo} cartridge${ammo === 1 ? '' : 's'}).` : 'Rifle ready, but unloaded, and you have no cartridges.';
-    return `Rifle up · ${this.mag} in the magazine · aim with the mouse or trackpad, E to shoot`;
+    return `Rifle in hand · ${this.mag} in the magazine · stand still and it comes up: aim with the mouse or trackpad, E to shoot`;
   }
 
   /** Per frame while playing. */
@@ -148,14 +150,13 @@ export class Hunting {
         }
       }
     }
-    // In hand, the rifle comes up to the shoulder on its own and stays there (the
-    // mouse or trackpad aims it, E fires), so nothing has to be held down to aim.
-    // It comes down to load, while the hands are busy, and to sprint: Shift while
-    // walking lowers it so you can run; standing still, Shift holds the breath. The
-    // right button still holds it up as before (then Shift is the breath, moving or not).
+    // In hand, the rifle is carried low while you move and comes up to the shoulder on
+    // its own once you stand still (the mouse or trackpad aims it, E fires), so nothing
+    // has to be held down to aim. It comes down to load and while the hands are busy.
+    // Shift while scoped holds the breath. The right button still raises it at any time.
+    this.stillT = g.player.moving ? 0 : this.stillT + dt;
+    const want = (this.stillT > 0.25 || input.down('MouseRight')) && !g.player.sprinting && this.loadT < 0 && !g.hands.busy;
     const shift = input.down('ShiftLeft') || input.down('ShiftRight');
-    const toRun = shift && g.player.moving && !g.player.crouching && g.survival.canSprint() && !input.down('MouseRight');
-    const want = !toRun && !g.player.sprinting && this.loadT < 0 && !g.hands.busy;
     this.aim = Math.max(0, Math.min(1, this.aim + (want ? dt / 0.4 : -dt / 0.25)));
     this.cycleT = Math.max(0, this.cycleT - dt);
     this.recoil = Math.max(0, this.recoil - dt * 3.5);
@@ -239,7 +240,7 @@ export class Hunting {
     const g = this.g;
     if (this.loadT >= 0 || this.cycleT > 0) return;
     if (this.aim < 0.8) {
-      g.hud.notify('The rifle is not at your shoulder yet: stop running and let it come up. Be sure of your target.', 'info', 3500);
+      g.hud.notify('The rifle is not at your shoulder yet: stand still and let it come up. Be sure of your target.', 'info', 3500);
       return;
     }
     if (this.mag <= 0) {
@@ -395,10 +396,17 @@ export class Hunting {
           const n = Math.min(2, c.loads);
           c.loads -= n;
           this.m.give('meat', n, 'butchered');
+          // With the last of the meat cut, what is left is covered over with snow.
+          if (c.loads === 0) this.m.wild.coverCarcass(a);
           g.hud.notify(`${n} load${n === 1 ? '' : 's'} of raw meat (${(n * 2.5).toFixed(1)} kg). Cook it through before eating.${c.loads ? ` ${c.loads} left on the carcass.` : ''}`, 'info', 5500);
           if (a.kind === 'grizzly' && !this.m.flags.dlpTold) {
             this.m.flags.dlpTold = true;
             this.m.thought('In Alaska, a bear killed in defense of life has to be reported to the state, and its hide and skull handed in.', 6500);
+          }
+          // The legal side (ADF&G 2026-2027 hunting regulations; 5 AAC 92.220 and 92.400: see SOURCES.md).
+          if ((a.kind === 'moose' || a.kind === 'caribou') && !this.m.flags.lawTold) {
+            this.m.flags.lawTold = true;
+            this.m.thought('Outside a real emergency, hunting this takes a license, an open season and room in the bag limit, and all the edible meat must be packed out. Wasting it is a serious offense.', 8000);
           }
         });
       },

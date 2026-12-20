@@ -131,6 +131,7 @@ export class Mission {
     /** The day-1 evening forecast has played on the cabin radio. */
     broadcastStarted: false,
     dlpTold: false,
+    lawTold: false,
     /** Relay Tower 3's panel has been looked at (day 1: what is broken). */
     inspected: false,
     /** Game was cooked and eaten (day 1 dinner). */

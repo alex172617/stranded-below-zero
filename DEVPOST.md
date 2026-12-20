@@ -19,7 +19,7 @@
 ## How to try it (for judges)
 
 - Open the link in desktop Chrome. No login or install; the first load downloads about 53 MB. Click New Expedition, then Begin (the name is filled in).
-- Controls: WASD to move, mouse to look, E to interact, 1–9 to take an item in hand (press again to use it), Q to drop it, X to put it away, M for the map, Esc to pause. Pause → Objective shows the whole road home; How to Play lists every control.
+- Controls: WASD to move, mouse to look, E to interact, 1–9 to take an item in hand, E to use the item in hand (drink, eat, fire the rifle), Q to drop it, X to put it away, M for the map, Esc to pause. Pause → Objective shows the whole road home; How to Play lists every control.
 - A full run takes a while. Pause → **Save and Quit** keeps your place, and Continue on the main menu resumes it.
 - The quickest look at the assessment: on a new run, light the camp stove inside the cabin and leave it burning at bedtime. The run ends as Lost and the assessment explains carbon monoxide with its CDC source.
 
@@ -65,7 +65,7 @@ Below Zero is built on STRANDED, a wilderness survival simulator the author star
 - The world is an Alaskan valley: procedural boreal trees (white and black spruce, paper birch, dead spruce, willow), open muskeg, shelf ice on the river, forest that carries on past the map to the foothills, and mountain ranges out to about 11 km with rock detail shaded per pixel and haze that follows the weather. The low December sun, long twilights and aurora follow about 62° N.
 - Snow is a shader injected into every material: it settles on upward-facing surfaces and is masked out of building interiors. Terrain snow has packed trails, drifts and glints. Falling snow is GPU billboards with wind drift. The blizzard is whiteout fog plus a howling wind synthesized with Web Audio.
 - The survival model, Decision Engine and evaluators are plain, deterministic TypeScript, covered by unit tests.
-- Automated headless-Chrome playthroughs run three routes (careful, mixed, risky) from the main menu to the assessment; 67 unit tests cover the survival model, the Decision Engine, carrying limits and saves.
+- Automated headless-Chrome playthroughs run three routes (careful, mixed, risky) from the main menu to the assessment; 68 unit tests cover the survival model, the Decision Engine, carrying limits and saves.
 - Models that are not CC0 scans (the helicopter, moose, caribou, grizzly, hare, the first-person hands, the generator, the bunk, the hatchet, the rifle, the water bottle, camp stove, fuel can and meat) are built by Python scripts in headless Blender, not by generative AI.
 - Progress saves in the browser each morning and on Save and Quit; nothing is sent anywhere.
 - Hosted as static files on Cloudflare Pages.
