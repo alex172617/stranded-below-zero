@@ -1,8 +1,8 @@
 # Origins: what came from STRANDED and what is new
 
-STRANDED: Below Zero is a winter edition of **STRANDED**, a wilderness survival simulator by the same author, made before Hackstead: Winterfest. Below Zero lives in its own folder and repository. The original project was not modified.
+STRANDED: Below Zero is a winter edition of **STRANDED**, a wilderness survival simulator by the same author, which the author started during the Hackstead: Winterfest event window (December 6–20, 2026), just before Below Zero. Below Zero lives in its own folder and repository. The original project was not modified.
 
-The original was copied on 2026-12-18 as the starting point. Everything listed under "New for Below Zero" was written during Winterfest. Check the event's rules on pre-existing work before submitting (see AI-DISCLOSURE.md).
+The original was copied on 2026-12-18 as the starting point. Everything listed under "New for Below Zero" was written during Winterfest. Both projects were therefore built during the event (see AI-DISCLOSURE.md).
 
 ## Reused from STRANDED (unchanged or nearly unchanged)
 

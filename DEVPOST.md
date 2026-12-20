@@ -53,7 +53,7 @@ Every real-world principle links to its source. It is kept visibly separate from
 
 ## How we built it
 
-Below Zero is built on the author's earlier project, STRANDED, a wilderness survival simulator. ORIGINS.md lists what was reused and what is new.
+Below Zero is built on STRANDED, a wilderness survival simulator the author started during this same event, just before Below Zero. ORIGINS.md lists what was reused and what is new.
 
 - Three.js (WebGL2), TypeScript and Vite. There is no backend, no accounts and no runtime AI.
 - The world is an Alaskan valley: procedural boreal trees (white and black spruce, paper birch, dead spruce, willow), open muskeg, shelf ice on the river, forest that carries on past the map to the foothills, and mountain ranges out to about 11 km with rock detail shaded per pixel and haze that follows the weather. The low December sun, long twilights and aurora follow about 62° N.

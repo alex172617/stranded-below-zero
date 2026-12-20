@@ -34,4 +34,4 @@ The author directed the project, set its constraints and owns the result. Before
 
 1. Read and play the build themselves.
 2. Review `SOURCES.md` and the in-game educational text (`src/education/principles.ts`, `src/education/checklist.ts`, `src/decisions/catalog.ts`) for accuracy, especially the items flagged for expert review.
-3. Confirm Hackstead: Winterfest's rules on AI assistance and on reusing earlier work. Search results quoting the Devpost page (which blocks automated reading) say that libraries, APIs and AI tools are allowed but the project has to be yours, and that everything must be built during the hackathon. Read the official page yourself: `ORIGINS.md` lists what Below Zero reused from STRANDED.
+3. Confirm Hackstead: Winterfest's rules on AI assistance and on reusing earlier work. Search results quoting the Devpost page (which blocks automated reading) say that libraries, APIs and AI tools are allowed but the project has to be yours, and that everything must be built during the hackathon. STRANDED, which Below Zero reuses, was also started during the event window (see `ORIGINS.md`). Read the official page yourself to confirm.
