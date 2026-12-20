@@ -10,6 +10,8 @@
 
 **Code:** https://github.com/alex172617/stranded-below-zero
 
+**Creator:** Alexander Goyen
+
 **Video:** [YouTube link, 3–5 minutes]
 
 ## How to try it (for judges)
@@ -86,7 +88,7 @@ One of the biggest things I learned throughout this project was how to connect B
 
 ## Built with
 
-three.js, TypeScript, Vite, Vitest, Playwright, Web Audio API, Poly Haven (CC0 assets), Blender (headless, scripted: the helicopter, the animals, the first-person hands, the generator, the bunk and the hatchet), Cloudflare Pages (hosting)
+three.js, TypeScript, Vite, Vitest, Playwright, Web Audio API, Poly Haven (CC0 assets), Blender (headless, scripted: the helicopter, the animals, the first-person hands, the generator, the bunk, the hatchet and the rifle), Cloudflare Pages (hosting)
 
 ## Disclaimer
 
