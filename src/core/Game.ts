@@ -357,15 +357,19 @@ export class Game {
           return true;
         }
         if (code === 'KeyF') {
-          this.mission?.toggleFlashlight();
+          this.toggleTool('flashlight');
           return true;
         }
         if (code === 'KeyQ') {
-          this.dropSelected(ev.shiftKey);
+          this.dropHeld(ev.shiftKey);
+          return true;
+        }
+        if (code === 'KeyX') {
+          this.putAwayHeld();
           return true;
         }
         if (code === 'KeyG') {
-          this.toggleCompass();
+          this.toggleTool('compass');
           return true;
         }
         const digit = /^Digit([1-9])$/.exec(code);
@@ -501,6 +505,7 @@ export class Game {
     this.consumed.clear();
     this.outcome = null;
     this.compassUp = false;
+    this.clearHeld();
     this.flare?.light.removeFromParent();
     this.flare?.mesh.removeFromParent();
     this.flare = null;
@@ -704,50 +709,127 @@ export class Game {
     }, 350);
   }
 
-  private toggleCompass() {
-    if (!this.inventory.has('compass')) {
-      this.hud.notify('You have no compass');
-      return;
-    }
-    this.compassUp = !this.compassUp;
-    if (this.compassUp) this.mission?.onNavigationCheck();
-  }
-
-  /* ----------------------------------------------------------- Hotbar */
-  private hotbarSel = -1;
-  private hotbarSelAt = 0;
+  /* ----------------------------------------------------------- The hand and the hotbar */
+  /**
+   * The one item in your hand (null: empty-handed) and the hotbar slot it was taken
+   * from. Taking something else puts it away: the rifle is slung, the flashlight
+   * switched off, the compass lowered. Q drops what is in your hand, and only that.
+   */
+  private held: string | null = null;
+  private heldSlot = -1;
 
   /** The pack's slots, in the order items were picked up (clothing being worn takes none). */
   private hotbarIds(): string[] {
     return this.inventory.slotIds().filter((id) => ITEMS[id]);
   }
 
-  /** Q: drop one of the selected hotbar item (Shift+Q: the whole stack). */
-  private dropSelected(all: boolean) {
-    const id = this.hotbarSel >= 0 && performance.now() - this.hotbarSelAt <= 3000 ? this.hotbarIds()[this.hotbarSel] : undefined;
-    if (!id) {
-      this.hud.notify('Select an item with its number key (1–9), then press Q to drop one. Shift+Q drops the whole stack.', 'info', 4500);
+  /** Hotbar slot of the held item: the slot it came from if that still holds it, else the first that does. */
+  private heldIndex(): number {
+    if (!this.held) return -1;
+    const ids = this.hotbarIds();
+    return ids[this.heldSlot] === this.held ? this.heldSlot : ids.indexOf(this.held);
+  }
+
+  private clearHeld() {
+    this.held = null;
+    this.heldSlot = -1;
+  }
+
+  /** Takes an item in hand (null: empty hands), putting away whatever was held. */
+  private hold(id: string | null, slot = -1) {
+    const prev = this.held;
+    if (prev && prev !== id) this.putAway(prev);
+    this.held = id;
+    this.heldSlot = id ? (slot >= 0 ? slot : this.hotbarIds().indexOf(id)) : -1;
+    if (!id || id === prev) return;
+    const hunt = this.mission?.hunt;
+    if (id === 'rifle' && hunt && !hunt.carried) {
+      const msg = hunt.toggle();
+      if (msg) this.hud.notify(msg, 'info', 4500);
+    } else if (id === 'flashlight' && !this.inventory.flashlightOn) this.mission?.toggleFlashlight();
+    else if (id === 'compass' && !this.compassUp) {
+      this.compassUp = true;
+      this.mission?.onNavigationCheck();
+    }
+  }
+
+  /** What putting an item away does to it. */
+  private putAway(id: string) {
+    const hunt = this.mission?.hunt;
+    if (id === 'rifle' && hunt?.carried) {
+      const msg = hunt.toggle();
+      if (msg) this.hud.notify(msg, 'info', 2500);
+    } else if (id === 'flashlight' && this.inventory.flashlightOn) this.mission?.toggleFlashlight();
+    else if (id === 'compass') this.compassUp = false;
+  }
+
+  /**
+   * Keeps the hand in step with the rest of the game, once a frame: a held item that
+   * was used up, dropped or slung leaves the hand; a rifle carried, a flashlight
+   * switched on or a compass raised some other way (an action, a test hook) becomes
+   * the held item, which puts the previous one away.
+   */
+  private syncHeld() {
+    const inv = this.inventory;
+    const hunt = this.mission?.hunt;
+    if (this.held && !inv.has(this.held)) {
+      if (this.held === 'compass') this.compassUp = false;
+      this.clearHeld();
+    }
+    if ((this.held === 'rifle' && !hunt?.carried) || (this.held === 'compass' && !this.compassUp)) this.clearHeld();
+    if (hunt?.carried && inv.has('rifle') && this.held !== 'rifle') this.hold('rifle');
+    else if (inv.flashlightOn && inv.has('flashlight') && this.held !== 'flashlight') this.hold('flashlight');
+    else if (this.compassUp && inv.has('compass') && this.held !== 'compass') this.hold('compass');
+  }
+
+  /** F and G: take the flashlight or compass in hand, or put it away again. */
+  private toggleTool(id: 'flashlight' | 'compass') {
+    if (!this.inventory.has(id)) {
+      this.hud.notify(`You have no ${id}`);
       return;
     }
-    const slot = this.inventory.slots().filter((sl) => ITEMS[sl.id])[this.hotbarSel];
+    if (this.held !== id) return this.hold(id);
+    // A dead flashlight in your hand: F tries it again (it says the battery is empty).
+    if (id === 'flashlight' && !this.inventory.flashlightOn) return void this.mission?.toggleFlashlight();
+    this.hold(null);
+  }
+
+  /** X: put away whatever is in your hand. */
+  private putAwayHeld() {
+    if (!this.held) return;
+    const name = ITEMS[this.held]?.name ?? this.held;
+    const quiet = this.held === 'rifle'; // slinging the rifle says so itself
+    this.hold(null);
+    if (!quiet) this.hud.notify(`Put away: ${name}`, 'info', 1800);
+  }
+
+  /** Q: drop one of the item in your hand (Shift+Q: that slot's whole stack). */
+  private dropHeld(all: boolean) {
+    const id = this.held;
+    if (!id) {
+      this.hud.notify('You are not holding anything. Press an item\'s number (1–9) to take it in hand, then Q drops it. Shift+Q drops the whole stack.', 'info', 4500);
+      return;
+    }
+    const slot = this.inventory.slots().filter((sl) => ITEMS[sl.id])[this.heldIndex()];
     const msg = this.mission?.drop(id, all ? slot?.n ?? 1 : 1);
     if (msg) this.hud.notify(msg);
-    if (!this.inventory.has(id)) this.hotbarSel = -1;
-    else this.hotbarSelAt = performance.now();
+    if (!this.inventory.has(id)) {
+      if (id === 'compass') this.compassUp = false;
+      this.clearHeld();
+    }
   }
 
   /** What the first-person hands show this frame. */
   private updateHands(dt: number) {
     const inv = this.inventory;
     const surv = this.survival;
-    let held: string | null = null;
+    let held: string | null = this.held;
     const hunt = this.mission?.hunt;
     const chop = this.mission?.bush?.chopPhase ?? null;
+    // Felling takes the hatchet for the swing, and the held item goes back after.
     if (this.mission?.bush?.felling) held = 'axe';
-    else if (hunt?.carried) held = 'rifle';
-    else if (inv.flashlightOn) held = 'flashlight';
-    else if (this.hotbarSel >= 0 && performance.now() - this.hotbarSelAt <= 3000) held = this.hotbarIds()[this.hotbarSel] ?? null;
-    else if (inv.has('axe')) {
+    else if (!held && inv.has('axe')) {
+      // Empty-handed at a tree you can work: the hatchet comes out.
       const prompt = this.interactions.current?.id === 'tree-work' ? this.interactions.current.prompt() ?? '' : '';
       if (prompt.startsWith('Fell') || prompt.startsWith('Cut')) held = 'axe';
     }
@@ -773,7 +855,8 @@ export class Game {
 
   private updateHotbar() {
     const inv = this.inventory;
-    if (this.hotbarSel >= 0 && performance.now() - this.hotbarSelAt > 3000) this.hotbarSel = -1;
+    this.syncHeld();
+    const sel = this.heldIndex();
     const slots = inv.slots().filter((sl) => ITEMS[sl.id]);
     const items: HotbarItem[] = slots.slice(0, HOTBAR_SLOTS).map(({ id, n }, i) => {
       const def = ITEMS[id];
@@ -782,54 +865,48 @@ export class Game {
       if (id === 'flashlight') badge = `${Math.round(inv.flashlightCharge)}%`;
       if (id === 'rifle') badge = `${this.mission?.hunt?.mag ?? 0}/${MAG_SIZE}`;
       const active = (id === 'rifle' && !!this.mission?.hunt?.carried) || (id === 'flashlight' && inv.flashlightOn) || (id === 'compass' && this.compassUp) || (id === 'blanket' && inv.blanketActive > 0) || (id === 'handwarmer' && inv.handwarmerActive > 0);
-      return { id, name: def.name, badge, active, selected: i === this.hotbarSel };
+      return { id, name: def.name, badge, active, selected: i === sel };
     });
-    this.hud.setHotbar(items, this.inventory.slotsUsed(), this.inventory.weight(), this.inventory.ids().filter((id) => this.inventory.wearing(id)).map((id) => ITEMS[id].name));
+    this.hud.setHotbar(
+      items,
+      this.inventory.slotsUsed(),
+      this.inventory.weight(),
+      this.inventory.ids().filter((id) => this.inventory.wearing(id)).map((id) => ITEMS[id].name),
+      this.held ? ITEMS[this.held]?.name ?? '' : '',
+    );
   }
 
   /**
-   * Number key on the hotbar. The flashlight, compass and map act at once (they
-   * only toggle). Anything that is used up is selected first and used on a second
-   * press of the same key, so one stray key press cannot waste a flare or the
-   * first-aid kit.
+   * Number key on the hotbar. The first press takes the item in hand (putting away
+   * whatever was held; the rifle comes up ready, the flashlight switches on, the
+   * compass is raised). A second press on the item in hand uses it, so one stray key
+   * press cannot waste a flare or the first-aid kit; for the rifle, flashlight,
+   * compass and items with no use of their own, it puts the item away. The map is
+   * looked at, not carried: its key opens it.
    */
   private pressHotbar(i: number) {
     const id = this.hotbarIds()[i];
     if (!id) return;
     const def = ITEMS[id];
     this.hud.pulseSlot(i);
-    // Toggles act at once, and stay selected for a moment so Q can drop them.
-    if (id === 'flashlight' || id === 'compass' || id === 'map' || id === 'rifle') {
-      this.hotbarSel = i;
-      this.hotbarSelAt = performance.now();
-      if (id === 'rifle') {
-        const msg = this.mission?.hunt?.toggle();
-        if (msg) this.hud.notify(msg, 'info', 4500);
-      } else if (id === 'flashlight') this.mission?.toggleFlashlight();
-      else if (id === 'compass') this.toggleCompass();
-      else this.openMap();
-      return;
-    }
+    if (id === 'map') return this.openMap();
     // Everything is used from here (there is no backpack screen): a spare pair of
     // gloves or mittens goes on, tablets treat the bottle, an empty bottle means snow.
     const emptyBottle = id === 'water' && this.inventory.water.liters <= 0.01;
-    const label = emptyBottle ? 'Eat a handful of snow (it costs body heat)' : id === 'tablets' ? 'Treat the water in your bottle' : def.useLabel ?? (id === 'gloves' || id === 'mittens' ? 'Put them on' : undefined);
+    const toggle = id === 'flashlight' || id === 'compass' || id === 'rifle';
+    const label = toggle ? undefined : emptyBottle ? 'Eat a handful of snow (it costs body heat)' : id === 'tablets' ? 'Treat the water in your bottle' : def.useLabel ?? (id === 'gloves' || id === 'mittens' ? 'Put them on' : undefined);
     const action = emptyBottle ? 'eat-snow' : id === 'tablets' ? 'treat-water' : id === 'gloves' || id === 'mittens' ? `wear-${id}` : id;
-    if (!label) {
-      this.hotbarSel = i;
-      this.hotbarSelAt = performance.now();
-      this.hud.notify(`${def.name}: ${def.description} (Q to drop)`);
+    if (this.held !== id) {
+      this.hold(id, i);
+      if (toggle) return;
+      if (label) this.hud.notify(`${def.name} in hand: press ${i + 1} again to ${label.toLowerCase()} · Q to drop · X to put away`, 'info', 3500);
+      else this.hud.notify(`${def.name} in hand: ${def.description} (Q to drop, X to put away)`, 'info', 4000);
       return;
     }
-    if (this.hotbarSel === i && performance.now() - this.hotbarSelAt <= 3000) {
-      this.hotbarSel = -1;
-      const msg = this.mission?.useItem(action);
-      if (msg) this.hud.notify(msg);
-      return;
-    }
-    this.hotbarSel = i;
-    this.hotbarSelAt = performance.now();
-    this.hud.notify(`${def.name}: press ${i + 1} again to ${label.toLowerCase()} · Q to drop`, 'info', 3000);
+    this.heldSlot = i;
+    if (!label) return this.putAwayHeld();
+    const msg = this.mission?.useItem(action);
+    if (msg) this.hud.notify(msg);
   }
 
   openMap() {

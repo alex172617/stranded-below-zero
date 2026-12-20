@@ -823,10 +823,10 @@ export class Mission {
     };
     const has = (id: string) => this.flags.guides.split(',').includes(id);
     const food = inv.has('food') || inv.has('cooked-meat') || inv.has('cooked-hare');
-    if (!has('pack') && this.guideClock > 6) return show('pack', 'Your pack', 'Everything you carry is on the hotbar', ['Press a slot number (1–9) to select it, and the same number again to use it.', 'Nine slots and a weight limit: Q drops the selected item.']);
+    if (!has('pack') && this.guideClock > 6) return show('pack', 'Your pack', 'Everything you carry is on the hotbar', ['Press a slot number (1–9) to take that item in hand, and the same number again to use it. You hold one thing at a time; X puts it away.', 'Nine slots and a weight limit: Q drops the item in your hand.']);
     if (!has('fire') && this.stoveLit) return show('fire', 'Heat', 'Keep the stove fed', [`Each armload of firewood burns about ${LOAD_HOURS} hours. Look at the stove and press E to add wood.`, 'The woodpile is outside the door. When it runs out, fell grey, barkless dead spruce with the hatchet for dry firewood.']);
-    if (!has('water') && (s.hydration < 55 || (this.stoveLit && inv.water.liters < 0.5))) return show('water', 'Water', 'Drink before you are thirsty', ['Select the water bottle and press its number again to drink.', 'Refill it by melting snow: the pot on the lit cabin stove (E), a campfire, or the camp stove outside.', 'River water needs a purification tablet. Eating snow costs body heat.']);
-    if (!has('food') && s.energy < 55) return show('food', 'Food', 'Food is fuel for warmth', [food ? 'Select food on the hotbar and press its number again to eat.' : 'There is a ration bar in the cabin.', 'When it runs out: set snare wire on a hare run, or hunt with the station rifle.', 'Cook all game through on the stove or a fire before eating.']);
+    if (!has('water') && (s.hydration < 55 || (this.stoveLit && inv.water.liters < 0.5))) return show('water', 'Water', 'Drink before you are thirsty', ['Take the water bottle in hand (its number) and press the number again to drink.', 'Refill it by melting snow: the pot on the lit cabin stove (E), a campfire, or the camp stove outside.', 'River water needs a purification tablet. Eating snow costs body heat.']);
+    if (!has('food') && s.energy < 55) return show('food', 'Food', 'Food is fuel for warmth', [food ? 'Take food in hand (its number on the hotbar) and press the number again to eat.' : 'There is a ration bar in the cabin.', 'When it runs out: set snare wire on a hare run, or hunt with the station rifle.', 'Cook all game through on the stove or a fire before eating.']);
     if (!has('warmth') && s.warmth < 45) return show('warmth', 'Body heat', 'Get warm before you get clumsy', ['Get out of the wind: the cabin, near the stove, or a campfire.', 'Wet clothes steal heat: change into dry layers, or dry off by the stove.', 'Hand warmers and the emergency blanket help on the move.']);
     if (!has('sleep') && this.completed.has('broadcast') && g.env.lightLevel() !== 'day' && g.shelterName === 'cabin') return show('sleep', 'Night', 'Get through the night', ['Load the stove with enough wood for the night, then use the bunk (E) to sleep until first light.', 'Drink and eat first: cold burns through energy while you sleep.']);
   }
@@ -903,8 +903,8 @@ export class Mission {
   packFullText(id?: string, n = 1): string {
     const inv = this.g.inventory;
     if (id && inv.noRoom(id, n) === 'weight')
-      return `Too heavy: you are carrying ${inv.weight().toFixed(1)} of the ${MAX_CARRY} kg you can manage, and the ${ITEMS[id].name.toLowerCase()} weighs ${(ITEMS[id].weight * n).toFixed(1)} kg. Drop something (select it, then Q) first.`;
-    return `Your pack is full: all ${PACK_SLOTS} slots are taken. Select an item (1–9) and press Q to drop it first.`;
+      return `Too heavy: you are carrying ${inv.weight().toFixed(1)} of the ${MAX_CARRY} kg you can manage, and the ${ITEMS[id].name.toLowerCase()} weighs ${(ITEMS[id].weight * n).toFixed(1)} kg. Drop something (take it in hand with its number, then Q) first.`;
+    return `Your pack is full: all ${PACK_SLOTS} slots are taken. Take an item in hand (1–9) and press Q to drop it first.`;
   }
 
   /** Prompt text when `n` of `id` cannot be taken, or null if they can. */
@@ -925,7 +925,7 @@ export class Mission {
     if (fit === n) return true;
     const why = inv.noRoom(id, n - fit) === 'weight' ? 'too heavy to carry as well' : 'no room in your pack';
     this.spawnDropped(id, n - fit, {});
-    this.g.hud.notify(`${fit > 0 ? `You took ${fit}; the rest is` : `It is`} ${why}: ${ITEMS[id].name.toLowerCase()}${n - fit > 1 ? ` ×${n - fit}` : ''} on the ground at your feet. Drop something (select it, then Q) to pick it up.`, 'alert', 7000);
+    this.g.hud.notify(`${fit > 0 ? `You took ${fit}; the rest is` : `It is`} ${why}: ${ITEMS[id].name.toLowerCase()}${n - fit > 1 ? ` ×${n - fit}` : ''} on the ground at your feet. Drop something (take it in hand with its number, then Q) to pick it up.`, 'alert', 7000);
     return false;
   }
 

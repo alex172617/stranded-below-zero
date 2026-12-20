@@ -27,7 +27,7 @@ export interface HotbarItem {
   badge: string;
   /** Lit border, e.g. the flashlight while it is on. */
   active: boolean;
-  /** Selected with its number key, waiting for a second press to use it. */
+  /** The item in your hand (a second press of its number uses it). */
   selected: boolean;
 }
 
@@ -239,8 +239,8 @@ export class Hud {
   }
 
   /** Fills the hotbar (the pack's slots); `used` is how many slots are taken. Re-renders only on change. */
-  setHotbar(items: HotbarItem[], used: number, kg = 0, worn: string[] = []) {
-    const key = items.map((i) => `${i.id}:${i.badge}:${i.active ? 1 : 0}${i.selected ? 1 : 0}`).join('|') + `#${used}#${kg.toFixed(1)}#${worn.join(',')}`;
+  setHotbar(items: HotbarItem[], used: number, kg = 0, worn: string[] = [], hand = '') {
+    const key = items.map((i) => `${i.id}:${i.badge}:${i.active ? 1 : 0}${i.selected ? 1 : 0}`).join('|') + `#${used}#${kg.toFixed(1)}#${worn.join(',')}#${hand}`;
     if (key === this.hotbarKey) return;
     this.hotbarKey = key;
     this.hotbarSlots.forEach((slot, i) => {
@@ -256,7 +256,7 @@ export class Hud {
     // Slots and weight: orange when every slot is taken or the load slows you.
     this.hotbarMore.textContent = `${used}/${HOTBAR_SLOTS} · ${kg.toFixed(1)}/${MAX_CARRY} kg`;
     this.hotbarMore.classList.toggle('full', used >= HOTBAR_SLOTS || kg > CARRY_CAPACITY);
-    this.hotbarWorn.textContent = worn.length ? `Wearing: ${worn.join(', ')}` : '';
+    this.hotbarWorn.textContent = [hand ? `In hand: ${hand}` : '', worn.length ? `Wearing: ${worn.join(', ')}` : ''].filter(Boolean).join(' · ');
   }
 
   /** Brief highlight on a slot when its key is pressed. */
