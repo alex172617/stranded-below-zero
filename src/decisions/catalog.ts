@@ -565,7 +565,9 @@ export const DECISIONS = {
     principles: ['moose-space'],
     choices: {
       'gave-space': 'Backed off and gave the moose room',
-      charged: 'Stayed too close until the moose charged',
+      'took-cover': 'Got away when the moose charged',
+      'curled-up': 'Curled up and held still when the moose knocked you down',
+      charged: 'Kept moving while the moose was on you',
     },
     evaluate(_ctx, choice): Evaluation {
       if (choice === 'gave-space')
@@ -575,11 +577,27 @@ export const DECISIONS = {
           rationale: 'When the moose stopped feeding and laid its ears back, you moved away. It went back to browsing.',
           scores: { hazards: [2, 2] },
         };
+      if (choice === 'took-cover')
+        return {
+          verdict: 'sound',
+          summary: 'You got too close and it charged, but you got away.',
+          rationale: 'Unlike a bear, a moose will not chase you far, and you can get round a tree faster than it can. Most charges are bluffs, but there is no telling which.',
+          improvement: 'Give moose lots of space. When it stops feeding, lays its ears back or walks toward you, you are already too close.',
+          scores: { hazards: [1, 2] },
+        };
+      if (choice === 'curled-up')
+        return {
+          verdict: 'risky',
+          summary: 'The moose knocked you down; you curled up and held still until it left.',
+          rationale: 'A moose that knocks someone down may stomp and kick with all four feet. Curling up, protecting your head and holding still until it is well away is what ADF&G advises, and it moved off.',
+          improvement: 'Do not let it get that close: back off at the first warning signs, and if it charges, run and get behind a tree.',
+          scores: { hazards: [1, 2] },
+        };
       return {
         verdict: 'poor',
-        summary: 'You stayed close to a stressed moose and it charged.',
-        rationale: 'The moose showed its warning signs (it stopped feeding, laid its ears back and raised its hackles) before it came at you. In deep winter snow, moose are short of food and defend their space.',
-        improvement: 'Give moose lots of space. If one moves toward you, run and get a tree or something solid between you.',
+        summary: 'The moose knocked you down, and you kept moving while it stomped.',
+        rationale: 'The moose showed its warning signs (it stopped feeding, laid its ears back and raised its hackles) before it came at you. On the ground, moving keeps it striking; curling up and holding still shows it you are no threat.',
+        improvement: 'Give moose lots of space; if it charges, run and get behind a tree; if it knocks you down, curl up, protect your head and hold still until it is well away.',
         scores: { hazards: [0, 2] },
       };
     },
@@ -592,7 +610,8 @@ export const DECISIONS = {
       'backed-away': 'Faced the bear and backed away slowly',
       ran: 'Ran from the bear',
       'played-dead': 'Played dead when the bear attacked',
-      fought: 'Moved or fought while the bear was attacking',
+      fought: 'Struggled while the bear was attacking',
+      'fought-back': 'Fought back when the attack went on',
       shot: 'Shot at the bear',
     },
     evaluate(_ctx, choice): Evaluation {
@@ -620,11 +639,19 @@ export const DECISIONS = {
             improvement: 'Stand your ground, talk to it calmly and back away slowly. If it follows, stop and hold your ground.',
             scores: { hazards: [0, 2] },
           };
+        case 'fought-back':
+          return {
+            verdict: 'sound',
+            summary: 'When the attack went on, you fought back and it broke off.',
+            rationale: 'Playing dead is the advice when a brown bear first makes contact, because a defensive attack usually stops once you are no threat. If the attack persists, ADF&G and the NPS both say to fight back.',
+            improvement: 'Play dead from the first contact: flat on your stomach, hands over the back of your neck, and keep still. Better still, back away slowly before it ever charges.',
+            scores: { hazards: [1, 2] },
+          };
         case 'fought':
           return {
             verdict: 'risky',
-            summary: 'You kept moving while the bear was on you.',
-            rationale: 'A grizzly attacking in defense usually stops once you are no threat. Struggling keeps it attacking. Fighting back is the advice only if the attack goes on after you play dead.',
+            summary: 'You struggled while the bear was on you.',
+            rationale: 'A grizzly attacking in defense usually stops once you are no threat. Struggling keeps it attacking. Fighting back is the advice only if the attack goes on.',
             improvement: 'Play dead: flat on your stomach, hands clasped behind your neck, legs spread, and stay still until it leaves.',
             scores: { hazards: [0, 2] },
           };

@@ -792,52 +792,6 @@
         }
       },
     },
-    // A moose in the willows: crowded, it lays its ears back, and charges.
-    moose: {
-      session: 'story',
-      frames: 540,
-      async setup() {
-        const g = G();
-        await D.advance(1);
-        D.silence();
-        const m = g.mission.wild.animals.find((a) => a.kind === 'moose');
-        D._moose = m;
-        // Recording only: bring it to the open landing-zone clearing, in good light.
-        const lz = D.L('lz');
-        D._mooseHome = m.pos.clone();
-        m.pos.set(lz.x - 6, D.h(lz.x - 6, lz.z + 4), lz.z + 4);
-        m.home = m.pos.clone();
-        m.target = null;
-        D.heal();
-        D.lighten(['water', 'flashlight', 'fuse']);
-        // Approach 17 m out, with a clear line of sight.
-        const [x, z] = D.clearSpot(m.pos.x, m.pos.z, 17, Math.atan2(-136 - m.pos.x, 133 - m.pos.z));
-        D._lzView = [x, z, Math.atan2(-(m.pos.x - x), -(m.pos.z - z))];
-        D.place(x, z, Math.atan2(-(m.pos.x - x), -(m.pos.z - z)), 0);
-        m.mode = 'graze';
-        m.crowd = 0;
-        await D.advance(0.1);
-      },
-      frame(D, t) {
-        const m = D._moose;
-        const d = Math.hypot(m.pos.x - G().player.position.x, m.pos.z - G().player.position.z);
-        D.keys(...(m.mode !== 'charge' && d > 8 && t > 0.6 ? ['KeyW'] : []));
-        // Cut before contact.
-        if (m.mode === 'charge' && d < 3.2) { m.mode = 'alert'; m.speed = 0; m.target = null; }
-        D.aimAt(m.pos.x, m.pos.y + 1.6, m.pos.z, 3);
-      },
-      after() {
-        D.keys();
-        const m = D._moose;
-        m.mode = 'graze';
-        m.crowd = 0;
-        // Back to its willows by the river.
-        m.pos.copy(D._mooseHome);
-        m.home = m.pos.clone();
-        m.target = null;
-        G().player.spawn(-30, 10, 0);
-      },
-    },
     // Rig a handline at the old bridge and cross.
     bridge: {
       session: 'story',
@@ -875,58 +829,6 @@
       },
       after() {
         D.keys();
-      },
-    },
-    // The station rifle: load, scope, a shot at a caribou, the band breaks and runs.
-    rifle: {
-      session: 'story',
-      frames: 600,
-      async setup() {
-        const g = G();
-        D.give('rifle');
-        D.give('ammo', 3);
-        const herd = g.mission.wild.animals.filter((a) => a.kind === 'caribou');
-        const c = herd[0];
-        D._c = c;
-        // The landing-zone clearing: flat and open (where the moose stood).
-        const [x, z, yaw0] = D._lzView;
-        D.place(x, z, yaw0, 0);
-        D.heal();
-        D._yaw0 = yaw0;
-        const fx = -Math.sin(yaw0), fz = -Math.cos(yaw0);
-        // Recording only: the band grazing 75 m out, beyond the distance that spooks them.
-        for (const h of g.mission.wild.herds ?? []) { h.fleeTo = null; h.t = 0; }
-        herd.forEach((a, i) => {
-          const along = 50 + (i % 3) * 3, side = (i - 2.5) * 3;
-          const px = x + fx * along - fz * side, pz = z + fz * along + fx * side;
-          a.pos.set(px, D.h(px, pz), pz);
-          a.home = a.pos.clone();
-          a.target = null;
-          a.mode = 'graze';
-        });
-        D._c = herd[2];
-        const a = D.faceAngles(herd[2].pos.x, herd[2].pos.y + 1, herd[2].pos.z);
-        G().player.yaw = a.yaw;
-        G().player.pitch = a.pitch;
-        D.silence();
-        if (!g.mission.hunt.carried) g.mission.hunt.toggle();
-        await D.advance(1);
-        D.silence();
-      },
-      frame(D, t) {
-        const g = G();
-        const c = D._c;
-        if (Math.abs(t - 0.3) < 0.009) D.press('KeyR');
-        const breath = t > 5.0 && t < 6.6;
-        if (t > 2.9 && t < 7.2) D.keys('MouseRight', ...(breath ? ['ShiftLeft'] : []));
-        else D.keys();
-        if (t < 6.4) D.aimAt(c.pos.x, c.pos.y + 1.05, c.pos.z, t > 4 ? 6 : 2.5);
-        if (Math.abs(t - 6.4) < 0.009) D.press('MouseLeft');
-      },
-      after() {
-        D.keys();
-        const g = G();
-        if (g.mission.hunt.carried) g.mission.hunt.toggle();
       },
     },
     // The relay tower: the climb up the ridge to it.
@@ -1011,51 +913,6 @@
         D.silence();
       },
     },
-    // A grizzly, up in winter: it bluff-charges, stops short, and you back away.
-    bear: {
-      session: 'story',
-      frames: 600,
-      async setup() {
-        const g = G();
-        const b = g.mission.wild.animals.find((a) => a.kind === 'grizzly');
-        D._bear = b;
-        D.heal();
-        await D.advance(1);
-        // Recording only: the bear comes out across the same open slope, 26 m away.
-        D._bearHome = b.home.clone();
-        D._bearPos = b.pos.clone();
-        const M = D.L('meadow');
-        const x = M.x, z = M.z;
-        const yaw0 = D.openYaw(x, z, 24);
-        const bx = x - Math.sin(yaw0) * 19.5, bz = z - Math.cos(yaw0) * 19.5;
-        b.pos.set(bx, D.h(bx, bz), bz);
-        b.home = b.pos.clone();
-        b.target = null;
-        D.place(x, z, Math.atan2(-(bx - x), -(bz - z)), 0);
-        b.mode = 'walk';
-        D.silence();
-        await D.advance(0.1);
-      },
-      frame(D, t) {
-        const b = D._bear;
-        const p = G().player.position;
-        const d = Math.hypot(b.pos.x - p.x, b.pos.z - p.z);
-        if (b.mode === 'alert' && t > 1.0 && t < 4 && d > 16.5) D.keys('KeyW');
-        else if (t > 6.2) D.keys('KeyS');
-        else D.keys();
-        D.aimAt(b.pos.x, b.pos.y + 1.0, b.pos.z, 3.5);
-      },
-      after() {
-        D.keys();
-        // Back to its den slope, far from the meadow, and calm.
-        const b = D._bear;
-        b.pos.copy(D._bearPos);
-        b.home = D._bearHome.clone();
-        b.target = null;
-        b.mode = 'walk';
-        D.heal();
-      },
-    },
     // Ridge Meadow: the helicopter comes over, the flare goes up.
     flare: {
       session: 'story',
@@ -1104,6 +961,213 @@
         if (Math.abs(t - 0.6) < 0.009) D.interact('heli-board');
       },
     },
+    /* =========================================== Session 3: wildlife (fresh game, midday) */
+    // A moose in the clearing: crowded, it stops feeding, lays its ears back and walks toward you;
+    // then it charges, pulls up short and stamps (a bluff), and you back away.
+    moose: {
+      session: 'wild',
+      frames: 600,
+      async setup() {
+        const g = G();
+        await g.startExpedition(SEED);
+        await new Promise((res) => setTimeout(res, 300));
+        g.skipIntro();
+        await D.advanceUntil(() => g.state === 'playing', 20);
+        // Let the helicopter leave and the title fade.
+        await D.advance(16);
+        for (const id of ['parka@', 'hat@', 'gloves@']) D.interact(id);
+        await D.advance(4);
+        // Recording only: no field-guide cards over the wildlife shots.
+        g.mission.fieldGuide = () => {};
+        g.env.time = 11 * 60 + 30;
+        g.env.setPreset('clear', true);
+        await D.advance(1);
+        D.silence();
+        const m = g.mission.wild.animals.find((a) => a.kind === 'moose');
+        D._moose = m;
+        // Recording only: bring it to the open landing-zone clearing, in good light.
+        const lz = D.L('lz');
+        m.pos.set(lz.x - 6, D.h(lz.x - 6, lz.z + 4), lz.z + 4);
+        m.home = m.pos.clone();
+        m.target = null;
+        m.mode = 'graze';
+        m.crowd = 0;
+        D.heal();
+        // 16 m out, with a clear line of sight, side-on to it.
+        const [x, z] = D.clearSpot(m.pos.x, m.pos.z, 16, Math.atan2(-136 - m.pos.x, 133 - m.pos.z));
+        D._lzView = [x, z, Math.atan2(-(m.pos.x - x), -(m.pos.z - z))];
+        D.place(x, z, D._lzView[2], 0);
+        m.yaw = Math.atan2(x - m.pos.x, z - m.pos.z) + 1.2;
+        await D.advance(0.1);
+        D.silence();
+      },
+      frame(D, t) {
+        const g = G();
+        const m = D._moose;
+        const W = g.mission.wild;
+        const d = Math.hypot(m.pos.x - g.player.position.x, m.pos.z - g.player.position.z);
+        // Recording only: this charge is one of the bluffs.
+        if (m.mode === 'charge' && !D._bluffSet) { W.moose.bluff = true; W.moose.stopAt = 4.2; D._bluffSet = true; }
+        if (m.mode !== 'charge' && !D._bluffSet && d > 8.5) D.keys('KeyW');
+        else if (D._bluffSet && m.mode === 'alert' && W.moose.stampT <= 0) D.keys('KeyS');
+        else D.keys();
+        D.aimAt(m.pos.x, m.pos.y + 1.7, m.pos.z, 3);
+      },
+      after() {
+        D.keys();
+        D._bluffSet = false;
+        const m = D._moose;
+        m.mode = 'graze';
+        m.crowd = 0;
+        m.pos.set(m.pos.x - 60, 0, m.pos.z + 40);
+        m.home = m.pos.clone();
+        m.target = null;
+      },
+    },
+    // The station rifle: load, scope, a shot behind the shoulder of a caribou; the band runs.
+    rifle: {
+      session: 'wild',
+      frames: 600,
+      async setup() {
+        const g = G();
+        D.give('rifle');
+        D.give('ammo', 3);
+        const herd = g.mission.wild.animals.filter((a) => a.kind === 'caribou');
+        const [x, z, yaw0] = D._lzView;
+        D.place(x, z, yaw0, 0);
+        D.heal();
+        const fx = -Math.sin(yaw0), fz = -Math.cos(yaw0);
+        // Recording only: the band grazing just beyond the distance that spooks them, broadside.
+        for (const h of g.mission.wild.herds ?? []) { h.fleeTo = null; h.t = 0; }
+        herd.forEach((a, i) => {
+          const along = 48 + (i % 3) * 3, side = (i - 2.5) * 3.2;
+          const px = x + fx * along - fz * side, pz = z + fz * along + fx * side;
+          a.pos.set(px, D.h(px, pz), pz);
+          a.home = a.pos.clone();
+          a.target = null;
+          a.mode = 'graze';
+          a.timer = 30;
+          a.yaw = yaw0 + Math.PI / 2 + (i % 2 ? 0.2 : -0.2);
+        });
+        D._c = herd[2];
+        const v = g.mission.wild.hitShape(herd[2]).vital;
+        const a = D.faceAngles(v.x, v.y, v.z);
+        g.player.yaw = a.yaw;
+        g.player.pitch = a.pitch;
+        D.silence();
+        if (!g.mission.hunt.carried) g.mission.hunt.toggle();
+        await D.advance(1);
+        D.silence();
+      },
+      frame(D, t) {
+        const g = G();
+        const c = D._c;
+        if (Math.abs(t - 0.3) < 0.009) D.press('KeyR');
+        const breath = t > 4.6 && t < 6.6;
+        if (t > 2.9 && t < 7.2) D.keys('MouseRight', ...(breath ? ['ShiftLeft'] : []));
+        else D.keys();
+        if (t < 6.4) {
+          const v = g.mission.wild.hitShape(c).vital;
+          D.aimAt(v.x, v.y, v.z, t > 4 ? 8 : 2.5);
+        }
+        if (Math.abs(t - 6.4) < 0.009) D.press('MouseLeft');
+      },
+      after() {
+        D.keys();
+        const g = G();
+        if (g.mission.hunt.carried) g.mission.hunt.toggle();
+      },
+    },
+    // A grizzly, up in winter: it rushes you, stops a few feet short, turns away. You hold your ground.
+    bear: {
+      session: 'wild',
+      frames: 660,
+      async setup() {
+        const g = G();
+        const b = g.mission.wild.animals.find((a) => a.kind === 'grizzly');
+        D._bear = b;
+        D.heal();
+        await D.advance(0.5);
+        // Recording only: the bear out on the open meadow, 24 m away, digging at the snow.
+        const M = D.L('meadow');
+        const x = M.x, z = M.z;
+        const yaw0 = D.openYaw(x, z, 28);
+        const bx = x - Math.sin(yaw0) * 24, bz = z - Math.cos(yaw0) * 24;
+        b.pos.set(bx, D.h(bx, bz), bz);
+        b.home = b.pos.clone();
+        b.target = null;
+        b.mode = 'graze';
+        b.timer = 30;
+        b.yaw = Math.atan2(x - bx, z - bz) - 1.0;
+        D._bearView = [x, z, Math.atan2(-(bx - x), -(bz - z))];
+        D.place(x, z, D._bearView[2], 0);
+        D.silence();
+        await D.advance(0.1);
+      },
+      frame(D, t) {
+        const g = G();
+        const b = D._bear;
+        const W = g.mission.wild;
+        const p = g.player.position;
+        const d = Math.hypot(b.pos.x - p.x, b.pos.z - p.z);
+        if (b.mode === 'bluff' && !D._stopSet) { W.bear.stopAt = 3.0; D._stopSet = true; }
+        // Walk on until it notices and comes; then stand still; once it has turned away, back off slowly.
+        if (b.mode === 'alert' && !W.bear.bluffed && t > 1.2) D.keys('KeyW');
+        else if (W.bear.bluffed && b.mode === 'alert' && t > 7.5) D.keys('KeyS');
+        else D.keys();
+        D.aimAt(b.pos.x, b.pos.y + 0.9, b.pos.z, d < 6 ? 5 : 3);
+      },
+      after() {
+        D.keys();
+        D._stopSet = false;
+      },
+    },
+    // It comes again and makes contact: you are down. You play dead; it sniffs at you and leaves.
+    bear_down: {
+      session: 'wild',
+      frames: 720,
+      async setup() {
+        const g = G();
+        const b = D._bear;
+        const W = g.mission.wild;
+        D.heal();
+        // Recording only: the same meadow, the bear 22 m away and already charging.
+        const [x, z] = D._bearView;
+        const yaw0 = D.openYaw(x, z, 26, []);
+        const bx = x - Math.sin(yaw0) * 22, bz = z - Math.cos(yaw0) * 22;
+        b.pos.set(bx, D.h(bx, bz), bz);
+        b.vel = 0;
+        b.target = null;
+        b.yaw = Math.atan2(x - bx, z - bz);
+        D.place(x, z, Math.atan2(-(bx - x), -(bz - z)), 0);
+        W.bear.recorded = true;
+        b.mode = 'alert';
+        b.timer = 0;
+        await D.advance(0.05);
+        D.silence();
+        W.startCharge(b);
+        D._t = { down: -1 };
+      },
+      frame(D, t) {
+        const g = G();
+        const b = D._bear;
+        const W = g.mission.wild;
+        if (W.downed && D._t.down < 0) D._t.down = t;
+        const td = D._t.down < 0 ? -1 : t - D._t.down;
+        // Down: a moment of struggle, then flat and still (C) until it has gone.
+        if (td > 0.7) D.keys('KeyC');
+        else D.keys();
+        if (td < 0) D.aimAt(b.pos.x, b.pos.y + 0.9, b.pos.z, 4);
+        else D.aimAt(b.pos.x, b.pos.y + 0.8, b.pos.z, td < 0.4 ? 8 : 2.5, 0, b.mode === 'leave' ? -0.1 : 0.05);
+        g.survival.health = Math.max(g.survival.health, 40);
+      },
+      after() {
+        D.keys();
+        const g = G();
+        g.mission.wild.downed = null;
+        D.heal();
+      },
+    },
   };
-  window.SHOT_ORDER = ['est_aurora', 'est_forest', 'est_valley', 'est_tower', 'heli_approach', 'heli_seat', 'deploy', 'gear', 'trail', 'cabin_arrive', 'stove', 'broadcast1', 'broadcast2', 'prep_night', 'blizzard', 'bed', 'generator', 'dispatch', 'map', 'fell', 'fire', 'moose', 'bridge', 'rifle', 'bear', 'tower_walk', 'panel', 'night2', 'flare', 'landing', 'outro'];
+  window.SHOT_ORDER = ['est_aurora', 'est_forest', 'est_valley', 'est_tower', 'heli_approach', 'heli_seat', 'deploy', 'gear', 'trail', 'cabin_arrive', 'stove', 'broadcast1', 'broadcast2', 'prep_night', 'blizzard', 'bed', 'generator', 'dispatch', 'map', 'fell', 'fire', 'bridge', 'tower_walk', 'panel', 'night2', 'flare', 'landing', 'outro', 'moose', 'rifle', 'bear', 'bear_down'];
 })();

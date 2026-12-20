@@ -38,7 +38,7 @@ A helicopter drops you at a remote research station in the Alaska backcountry in
 - cross a half-frozen river, repair Relay Tower 3 and send an accurate distress call;
 - survive a second night when weather holds the helicopter, then signal it with a flare at Ridge Meadow;
 - keep yourself fed and warm along the way: the station has little food, so fell dead spruce for firewood, set snares and hunt with the station rifle, and cook the meat through. A field guide card explains each need (water, food, heat, sleep) the first time it matters;
-- handle wildlife: a grizzly disturbed from its den may bluff-charge or attack. Playing dead works best; you can break free and run, but the assessment explains why that is the poor choice.
+- handle wildlife the way ADF&G and the NPS advise: back away from a moose or bear; run from a charging moose and get a tree between you; stand your ground through a bear's bluff charge; if knocked down, curl up or play dead and stay down until it has gone, and fight back only if a bear's attack goes on.
 
 The survival systems are connected and shown plainly on the HUD:
 - body heat depends on wind chill (the NWS formula), clothing insulation and wetness;

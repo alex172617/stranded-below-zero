@@ -1352,6 +1352,7 @@ export class Game {
     const hunt = this.mission?.hunt;
     // Pinned under the bear: no walking away. Aiming: no sprinting.
     const pinned = (this.mission?.wild?.pinned ?? false) || !!this.mission?.bush?.felling;
+    this.player.down = !!this.mission?.wild?.downed;
     this.player.lookScale = hunt ? hunt.lookScale(s.fov) : 1;
     this.player.update(dt, this.input, { speedMul: pinned ? 0 : surv.speedMultiplier(inv.overloaded(), this.deepSnow, inv.load()), canSprint: surv.canSprint() && !pinned && (hunt?.aim ?? 0) < 0.2 }, { sensitivity: s.mouseSensitivity, invertY: s.invertY, reducedMotion: s.reducedMotion, headBob: s.headBob });
     hunt?.update(dt);

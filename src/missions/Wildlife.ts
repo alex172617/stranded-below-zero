@@ -6,13 +6,25 @@
  * den may leave it (USFWS), and one has: it roams the slopes near its den,
  * short-tempered. There are no deer (coastal Southeast Alaska only).
  *
- * The models are built in Blender by scripts/blender/animals.py. Behaviour is
- * deliberately simple: graze, wander, flee. The moose reacts to being crowded
- * with the warning signs ADF&G lists, and charges if you stay close. The bear
- * follows the encounter guidance of ADF&G and the NPS: it may bluff-charge;
- * running sets it chasing; backing away slowly while it watches calms it; and
- * a defensive attack ends sooner if you play dead. Animals can be shot with
- * the station rifle (Hunting.ts). Distances, timings and damage are game values.
+ * The models are built in Blender by scripts/blender/animals.py; AnimalPose.ts
+ * layers warning, strike, brake, bite and sniff poses over their clips.
+ * Animals speed up and brake instead of starting and stopping dead.
+ *
+ * The moose follows ADF&G's "What to Do About Aggressive Moose": it stops
+ * feeding, lays its ears back and walks slowly toward you when you crowd it;
+ * most charges are bluffs that stop short; it does not chase far, and you can
+ * get round a tree faster than it can. If it knocks you down it strikes and
+ * stomps: curl up (C) and hold still and it moves off, but get up before it is
+ * a safe distance away and it may come back.
+ *
+ * The bear follows ADF&G and the NPS: don't run (you can't outrun it, and
+ * running sets it chasing); face it and back away slowly, and if it follows,
+ * stop and hold your ground; a bluff charge stops a few feet short and the
+ * bear turns away. If it makes contact you are knocked down: play dead (C,
+ * keep still) and a defensive attack ends; struggling keeps it going; if the
+ * attack goes on, fight back (left click). Move before it has left and it may
+ * return. Animals can be shot with the station rifle (Hunting.ts). Distances,
+ * timings and damage are game values.
  */
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -24,9 +36,10 @@ import { LANDMARKS, riverSignedDistance, trailDistance } from '../world/Layout';
 import { Random } from '../core/Random';
 import { addSnow } from '../rendering/Shared';
 import { settle } from '../world/Settle';
+import { PoseLayer, type Act, STRIKE_PERIOD, STRIKE_HIT, BITE_PERIOD, BITE_HIT } from './AnimalPose';
 
 type Kind = 'moose' | 'caribou' | 'hare' | 'grizzly';
-type Mode = 'idle' | 'graze' | 'walk' | 'flee' | 'alert' | 'charge' | 'bluff' | 'maul' | 'chase' | 'leave';
+type Mode = 'idle' | 'graze' | 'walk' | 'flee' | 'alert' | 'charge' | 'bluff' | 'maul' | 'leave';
 
 interface Gait {
   duration: number;
@@ -46,7 +59,11 @@ export interface Animal {
   mode: Mode;
   /** Seconds left in the current mode. */
   timer: number;
+  /** The speed it wants (m/s); `vel` is the speed it is moving at, which follows. */
   speed: number;
+  vel: number;
+  /** Procedural poses over the clips (moose and bear). */
+  pose?: PoseLayer;
   /** Hares: which run they live on, and where on it. */
   run?: THREE.Vector3[];
   runIdx?: number;
@@ -73,6 +90,9 @@ const SPEED: Record<Kind, { walk: number; run: number }> = {
   hare: { walk: 0, run: 4 },
   grizzly: { walk: 1.2, run: 8.5 },
 };
+/** How fast they speed up and brake (m/s per second). Gameplay values. */
+const ACCEL: Record<Kind, number> = { moose: 5, caribou: 6, hare: 40, grizzly: 8 };
+const DECEL: Record<Kind, number> = { moose: 7, caribou: 8, hare: 40, grizzly: 10 };
 const RADIUS: Record<Kind, number> = { moose: 0.9, caribou: 0.6, hare: 0.15, grizzly: 0.7 };
 /** Hit points, and damage from a hit in the heart and lungs or elsewhere in the body (game values). */
 const HP: Record<Kind, number> = { moose: 100, caribou: 60, hare: 1, grizzly: 150 };
@@ -95,14 +115,23 @@ export class Wildlife {
   private gaits: Record<string, Record<string, Gait>> = {};
   private rng: Random;
   private told = { alert: false, signs: false, caribou: false, hare: false };
-  private moose = { recorded: false, alerted: false };
+  private moose = { recorded: false, alerted: false, bluff: false, stopAt: 5, stampT: 0, blockT: 0, from: new THREE.Vector3(), still: 0, safeTold: false, coverTold: false, lastD: 0, graceT: 0 };
   /** Shared state of each caribou band: a flee direction and timer. */
   private herds: { fleeTo: THREE.Vector3 | null; t: number }[] = [];
   private hareGltf: GLTF | null = null;
   /** Blood drops in the snow from wounded animals. */
   private blood!: THREE.InstancedMesh;
   private bloodN = 0;
-  private bear = { told: false, recorded: false, bluffed: false, calm: 0, mauls: 0, still: 0, hit: 0, leaveT: 0, lastDist: 0, huff: 0 };
+  private bear = {
+    told: false, recorded: false, bluffed: false, calm: 0, mauls: 0, still: 0, hit: 0, lastDist: 0, huff: 0,
+    /** Bluff: 0 the rush, 1 stopped short, 2 turning away. */
+    stage: 0, stopAt: 3, held: 0,
+    /** Following you while you back away (seconds left), how many times, and how long you have held your ground. */
+    follow: 0, follows: 0, heldT: 0, followTold: false,
+    fight: 0, prolongTold: false, safeTold: false,
+  };
+  /** The animal that has knocked the player down (they lie in the snow until they get up). */
+  downed: Animal | null = null;
   private den: THREE.Vector3 | null = null;
 
   /** A still hare model (for a snare), or null if the model is missing. */
@@ -229,9 +258,10 @@ export class Wildlife {
     pos.y = this.g.world.hf.height(pos.x, pos.z);
     const a: Animal = {
       kind, obj, mixer, actions, current: '', pos, yaw: this.rng.range(0, Math.PI * 2), home: pos.clone(), target: null,
-      mode: kind === 'hare' ? 'idle' : 'graze', timer: this.rng.range(2, 10), speed: 0, crowd: 0, chargeT: 0,
+      mode: kind === 'hare' ? 'idle' : 'graze', timer: this.rng.range(2, 10), speed: 0, vel: 0, crowd: 0, chargeT: 0,
       hp: HP[kind], bleed: 0, dead: false, dying: 0, fall: 0, lastDrop: pos.clone(),
     };
+    if (kind === 'moose' || kind === 'grizzly') a.pose = new PoseLayer(obj, kind);
     this.play(a, kind === 'hare' ? 'idle' : 'graze');
     a.mixer?.setTime(this.rng.range(0, 4));
     this.group.add(obj);
@@ -259,7 +289,82 @@ export class Wildlife {
     const act = a.actions[name];
     if (!act) return;
     const gt = this.gait(a, name);
-    act.timeScale = gt.stride > 0 ? Math.max(0.3, Math.min(3, (a.speed * gt.duration) / gt.stride)) : 1;
+    act.timeScale = gt.stride > 0 ? Math.max(0.3, Math.min(3, (Math.max(a.vel, a.speed * 0.25) * gt.duration) / gt.stride)) : 1;
+  }
+
+  /** Move at `speed` (it gets there at its own acceleration), with the gait that fits how fast it is going now. */
+  private locomote(a: Animal, speed: number) {
+    a.speed = speed;
+    const W = SPEED[a.kind].walk;
+    const name = a.vel > W * 1.8 || (speed > W * 1.8 && a.vel > W) ? 'run' : a.vel > 0.15 || speed > 0.05 ? 'walk' : 'idle';
+    this.play(a, name, 0.25);
+    if (name !== 'idle') this.syncGait(a, name);
+  }
+
+  private setAct(a: Animal, act: Act) {
+    a.pose?.set(act);
+  }
+
+  /** Turn toward a point at up to `rate` rad/s. */
+  private face(a: Animal, to: THREE.Vector3, rate: number, dt: number) {
+    let dy = Math.atan2(to.x - a.pos.x, to.z - a.pos.z) - a.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    a.yaw += Math.max(-dt * rate, Math.min(dt * rate, dy));
+  }
+
+  /** Stand over the player on the ground, `r` metres from them, facing them. */
+  private standOver(a: Animal, r: number, dt: number) {
+    const p = this.g.player.position;
+    const dx = a.pos.x - p.x;
+    const dz = a.pos.z - p.z;
+    const dd = Math.hypot(dx, dz) || 1;
+    const k = 1 - Math.exp(-5 * dt);
+    a.pos.x += (p.x + (dx / dd) * r - a.pos.x) * k;
+    a.pos.z += (p.z + (dz / dd) * r - a.pos.z) * k;
+    a.speed = 0;
+    a.vel = 0;
+    a.target = null;
+    this.face(a, p, 3, dt);
+  }
+
+  /** Keys that mean the player is moving: struggling while pinned, getting up while down. */
+  private tryingToMove(): boolean {
+    const i = this.g.input;
+    return ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].some((k) => i.down(k));
+  }
+
+  /** Curled up / playing dead: lying down with C held and not moving. */
+  private stillOnGround(): boolean {
+    return this.g.player.crouching && !this.tryingToMove() && (this.m.hunt?.aim ?? 0) < 0.3;
+  }
+
+  /** Knocked into the snow by `a`: the view drops to the ground, facing it. */
+  private knockDown(a: Animal) {
+    const pl = this.g.player;
+    this.downed = a;
+    pl.yaw = Math.atan2(-(a.pos.x - pl.position.x), -(a.pos.z - pl.position.z));
+    pl.pitch = 0.3;
+    pl.shake(1);
+    this.g.flashDamage();
+  }
+
+  /** The player gets up. Too soon, with the animal still close, and it comes back. */
+  private getUp() {
+    const a = this.downed;
+    this.downed = null;
+    if (!a || a.dead || a.dying > 0) return;
+    const p = this.g.player.position;
+    const d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z);
+    if (a.kind === 'grizzly' && a.mode === 'leave' && d < 30) {
+      // ADF&G: if you move and the bear sees or hears you, it may return and renew its attack.
+      this.startCharge(a);
+      this.g.hud.notify('You moved too soon. The bear heard you and is coming back.', 'alert', 5000);
+    } else if (a.kind === 'moose' && a.mode === 'leave' && d < 14) {
+      // ADF&G: don't get up until the moose is a safe distance away, or it may renew its attack.
+      this.mooseCharge(a, false);
+      this.g.hud.notify('You got up too soon. The moose has turned and is coming at you again.', 'alert', 5000);
+    }
   }
 
   private place(a: Animal) {
@@ -281,7 +386,6 @@ export class Wildlife {
     const g = this.g;
     const p = g.player.position;
     for (const h of this.herds) if (h.t > 0) h.t -= dt;
-    this.pinned = false;
     for (const a of this.animals) {
       const dx = a.pos.x - p.x;
       const dz = a.pos.z - p.z;
@@ -307,14 +411,16 @@ export class Wildlife {
           this.kill(a);
           continue;
         }
-        if (a.kind === 'grizzly' && (a.mode === 'charge' || a.mode === 'maul' || a.mode === 'chase')) this.grizzly_(a, d, dt);
+        if (a.kind === 'grizzly' && (a.mode === 'charge' || a.mode === 'maul')) this.grizzly_(a, d, dt);
         else this.runOff(a, 0.85);
       } else if (a.kind === 'moose') this.moose_(a, d, dt);
       else if (a.kind === 'caribou') this.caribou(a, d, dt);
       else if (a.kind === 'grizzly') this.grizzly_(a, d, dt);
       else this.hare(a, d, dt);
-      // Movement toward target / along heading.
-      if (a.speed > 0.01) {
+      // Speed up or brake toward the speed it wants; move toward the target or along its heading.
+      const acc = a.speed > a.vel ? ACCEL[a.kind] : DECEL[a.kind];
+      a.vel += Math.max(-acc * dt, Math.min(acc * dt, a.speed - a.vel));
+      if (a.vel > 0.01) {
         let hx = Math.sin(a.yaw);
         let hz = Math.cos(a.yaw);
         if (a.target) {
@@ -329,17 +435,17 @@ export class Wildlife {
           hz = Math.cos(a.yaw);
           if (Math.hypot(tx, tz) < 0.8) a.target = null;
         }
-        let nx = a.pos.x + hx * a.speed * dt;
-        let nz = a.pos.z + hz * a.speed * dt;
+        let nx = a.pos.x + hx * a.vel * dt;
+        let nz = a.pos.z + hz * a.vel * dt;
         // A charging bear at close range comes around any trunk in its way.
-        const closing = a.kind === 'grizzly' && (a.mode === 'charge' || a.mode === 'bluff' || a.mode === 'chase') && d < 6;
+        const closing = a.kind === 'grizzly' && (a.mode === 'charge' || a.mode === 'bluff') && d < 6;
         if (a.kind !== 'hare' && !closing) {
           const r = g.world.collision.resolve(nx, nz, RADIUS[a.kind], a.pos.y + 0.3, a.pos.y + 1.8);
           nx = r.x;
           nz = r.z;
         }
         // Animals keep inside the valley, except a bear chasing you.
-        if (!(a.kind === 'grizzly' && (a.mode === 'charge' || a.mode === 'chase'))) {
+        if (!(a.kind === 'grizzly' && a.mode === 'charge')) {
           nx = Math.max(-192, Math.min(192, nx));
           nz = Math.max(-192, Math.min(192, nz));
         }
@@ -353,12 +459,33 @@ export class Wildlife {
       }
       this.place(a);
       // Animation only near the camera (and through the scope, farther).
-      if (a.mixer && (d < 160 || (this.m.hunt?.scoped && d < 320))) a.mixer.update(dt);
+      const animate = !!a.mixer && (d < 160 || (this.m.hunt?.scoped && d < 320));
+      if (animate) {
+        a.pose?.reset();
+        a.mixer!.update(dt);
+      }
+      a.pose?.update(dt, animate);
       a.obj.visible = d < 260;
     }
+    // Lying in the snow: get up once nothing is on top of you (see getUp for getting up too soon).
+    const down = this.downed;
+    if (down) {
+      const attacking = down.mode === 'maul' && !down.dead && down.dying <= 0;
+      if (!attacking && this.tryingToMove()) this.getUp();
+      else if (!attacking && down.mode === 'leave') {
+        const d = Math.hypot(down.pos.x - p.x, down.pos.z - p.z);
+        const S = down.kind === 'moose' ? this.moose : this.bear;
+        if (!S.safeTold && d > (down.kind === 'moose' ? 16 : 32)) {
+          S.safeTold = true;
+          g.hud.notify(down.kind === 'moose' ? 'The moose is well away now. Get up slowly (W) and keep clear of it.' : 'The bear has gone. Get up slowly (W), move away from here, and do not go back.', 'info', 6000);
+        }
+      }
+    }
+    // On the ground you cannot walk; getting up comes first.
+    this.pinned = !!this.downed;
   }
 
-  /** The player is pinned down by the bear (no walking away). */
+  /** The player is down in the snow (no walking away). */
   pinned = false;
 
   /** Run away from the player (wounded or fleeing a shot), at `k` of full speed. */
@@ -370,9 +497,7 @@ export class Wildlife {
       const dir = away.applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
       a.target = new THREE.Vector3(THREE.MathUtils.clamp(a.pos.x + dir.x * 40, -185, 185), 0, THREE.MathUtils.clamp(a.pos.z + dir.z * 40, -185, 185));
     }
-    a.speed = SPEED[a.kind].run * k;
-    this.play(a, 'run', 0.2);
-    this.syncGait(a, 'run');
+    this.locomote(a, SPEED[a.kind].run * k);
   }
 
   /* ------------------------------------------------------------- Shooting */
@@ -423,11 +548,7 @@ export class Wildlife {
         this.m.thought('A wounded animal suffers. Aim just behind the front shoulder, and only take a shot I am sure of.', 6000);
       }
       // A wounded moose close by turns on you.
-      if (a.kind === 'moose' && dist < 30) {
-        a.mode = 'charge';
-        a.chargeT = 0;
-        g.hud.notify('The wounded moose turns and charges. Get a tree between you!', 'alert', 4000);
-      }
+      if (a.kind === 'moose' && dist < 30) this.mooseCharge(a, false);
     }
   }
   private hunted = false;
@@ -452,7 +573,7 @@ export class Wildlife {
         }
         continue;
       }
-      if (a.kind === 'moose' && d < 300 && a.mode !== 'charge') {
+      if (a.kind === 'moose' && d < 300 && a.mode !== 'charge' && a.mode !== 'maul') {
         a.mode = 'flee';
         a.target = null;
         a.timer = 10;
@@ -473,10 +594,7 @@ export class Wildlife {
     a.speed = 0;
     a.target = null;
     a.fall = 0.001;
-    if (a.kind === 'grizzly') {
-      this.pinned = false;
-      if (!this.bear.recorded) this.recordBear('shot');
-    }
+    if (a.kind === 'grizzly' && !this.bear.recorded) this.recordBear('shot');
   }
 
   /** Middle of the fallen body (for butchering). */
@@ -518,136 +636,155 @@ export class Wildlife {
 
   /* --------------------------------------------------------------- Grizzly */
   /**
-   * The grizzly. ADF&G and NPS: don't run (you can't outrun a bear; running can
-   * set it chasing); face it, talk calmly and back away slowly; bears may bluff
-   * charge and turn away at the last second; if a brown bear attacks, play
-   * dead and stay still until it leaves, but fight back if the attack persists.
-   * In the game, crouching (C) and keeping still is playing dead.
+   * The grizzly. ADF&G and NPS: don't run (you can't outrun a bear, and like a
+   * dog it chases what flees); face it, talk calmly and back away slowly, and if
+   * it follows, stop and hold your ground; a bluff charge may come within a few
+   * feet before it turns away; if a brown bear makes contact, play dead (flat on
+   * your stomach, hands over the back of your neck) and stay still until it
+   * leaves, because moving may bring it back; in a prolonged attack, fight back.
+   * In the game: C held, not moving, is lying still; left click is fighting back.
    */
   private grizzly_(a: Animal, d: number, dt: number) {
     const g = this.g;
     const p = g.player.position;
     const B = this.bear;
-    const playingDead = g.player.crouching && !g.player.moving && (this.m.hunt?.aim ?? 0) < 0.3;
     B.huff -= dt;
     switch (a.mode) {
-      case 'charge':
       case 'bluff': {
         a.chargeT += dt;
-        a.target = p.clone();
-        a.speed = SPEED.grizzly.run * (a.mode === 'bluff' ? 0.85 : 1);
-        this.play(a, 'run', 0.15);
-        this.syncGait(a, 'run');
-        if (a.mode === 'bluff' && g.player.sprinting) {
-          a.mode = 'charge';
-          if (!B.recorded) this.recordBear('ran');
-        }
-        if (a.mode === 'bluff' && d < 7) {
-          // The bluff: it stops short, huffs, and turns aside.
-          a.mode = 'alert';
-          a.speed = 0;
-          a.target = null;
-          a.yaw += this.rng.next() < 0.5 ? 1.2 : -1.2;
-          B.bluffed = true;
-          B.calm = 0;
-          g.audio.bear(false, this.pan(a), 1);
-          g.hud.notify('It stopped short: a bluff charge. Stand your ground, talk calmly, back away slowly. Do not run.', 'alert', 6000);
+        if (B.stage === 0) {
+          // The rush. Running now turns it into the real thing.
+          if (g.player.sprinting) {
+            if (!B.recorded) this.recordBear('ran');
+            this.startCharge(a);
+            g.hud.notify('You ran, and it is coming for you. You cannot outrun a bear.', 'alert', 5000);
+            return;
+          }
+          if (!g.player.moving) B.held += dt;
+          a.target = p.clone();
+          this.setAct(a, 'threat');
+          // Brakes in time to stop a few feet short.
+          if (d < B.stopAt + (a.vel * a.vel) / (2 * DECEL.grizzly)) {
+            B.stage = 1;
+            a.timer = 0;
+            a.target = null;
+            g.audio.bear(false, this.pan(a), 1);
+          } else this.locomote(a, SPEED.grizzly.run * 0.92);
           return;
         }
-        if (d < 1.9) {
+        if (B.stage === 1) {
+          // Stopped short: braced, head low, huffing.
+          a.timer += dt;
+          this.locomote(a, 0);
+          this.setAct(a, a.vel > 0.5 || a.timer < 0.9 ? 'brace' : 'threat');
+          this.face(a, p, 1.5, dt);
+          if (a.timer > 1.3) {
+            // Then it turns away.
+            B.stage = 2;
+            a.timer = 0;
+            const away = Math.atan2(a.pos.x - p.x, a.pos.z - p.z) + (this.rng.next() < 0.5 ? 0.7 : -0.7);
+            a.target = new THREE.Vector3(a.pos.x + Math.sin(away) * 20, 0, a.pos.z + Math.cos(away) * 20);
+            g.hud.notify(B.held > 1.5 ? 'It stopped a few feet short and turned away: a bluff charge. You held your ground. Now back away slowly, talking to it.' : 'It stopped a few feet short and turned away: a bluff charge. Stand your ground, talk calmly, back away slowly. Do not run.', 'alert', 7000);
+          }
+          return;
+        }
+        // Lopes off a way, then turns to watch.
+        a.timer += dt;
+        this.setAct(a, '');
+        this.locomote(a, 4.2);
+        if (a.timer > 3.6 || !a.target) {
+          a.mode = 'alert';
+          a.timer = 0;
+          a.target = null;
+          this.locomote(a, 0);
+          B.bluffed = true;
+          B.calm = B.held > 1.5 ? 2 : 0;
+          B.lastDist = d;
+        }
+        return;
+      }
+      case 'charge': {
+        a.chargeT += dt;
+        a.target = p.clone();
+        this.setAct(a, 'threat');
+        this.locomote(a, SPEED.grizzly.run);
+        if (d < 1.7) {
+          // Contact: it bowls you over.
           a.mode = 'maul';
           a.timer = 0;
-          a.speed = 0;
-          a.target = null;
+          a.vel = Math.min(a.vel, 1.5);
           B.still = 0;
+          B.fight = 0;
+          B.prolongTold = false;
+          B.safeTold = false;
           B.mauls++;
+          g.survival.damage(15, 'a grizzly attack (simulated)');
+          this.knockDown(a);
           g.audio.bear(true, 0, 1);
-          g.hud.notify(B.mauls > 1 ? 'It caught you again. Crouch (C) and keep still, or break away and sprint.' : 'The bear is on you. Crouch (C) and keep still to play dead, or get up and sprint away (Shift).', 'alert', 6000);
+          g.hud.notify(B.mauls > 1 ? 'It is on you again. Play dead: hold C and do not move.' : 'The bear knocked you down. Play dead: hold C, lie flat and keep still, hands over the back of your neck.', 'alert', 7000);
           return;
         }
         if (a.chargeT > 14 && d > 45) this.bearLeaves(a, 90);
         return;
       }
-      case 'chase': {
-        // You broke away. A defensive bear wants you gone, not caught: it follows a
-        // short way, slower than a flat-out sprint but faster than a walk, then stops.
-        a.chargeT += dt;
-        a.target = p.clone();
-        a.speed = 3.4;
-        this.play(a, 'run', 0.15);
-        this.syncGait(a, 'run');
-        if (d < 1.9) {
-          a.mode = 'maul';
-          a.timer = 0;
-          a.speed = 0;
-          a.target = null;
-          B.still = 0;
-          B.mauls++;
-          g.audio.bear(true, 0, 1);
-          g.hud.notify('It caught you again. Crouch (C) and keep still, or break away and sprint.', 'alert', 6000);
-          return;
-        }
-        if ((a.chargeT > 4.5 && d > 4.5) || a.chargeT > 8 || d > 15) {
-          this.bearLeaves(a, 150);
-          g.hud.notify('It has stopped chasing you. Keep moving away from it, and do not go back.', 'alert', 6000);
-        }
-        return;
-      }
       case 'maul': {
         a.timer += dt;
-        // The first blow knocks you down; after that you can get up and run for it.
-        this.pinned = a.timer < 1.2;
-        a.speed = 0;
-        a.yaw = Math.atan2(p.x - a.pos.x, p.z - a.pos.z);
-        this.play(a, 'graze', 0.2);
-        if (a.timer >= 1.2 && d > 3.2) {
-          if (!B.recorded) this.recordBear('ran');
-          a.mode = 'chase';
-          a.chargeT = 0;
-          g.audio.bear(true, this.pan(a), 1);
-          g.hud.notify('You broke free. Sprint, and do not stop until it gives up.', 'alert', 4500);
-          return;
-        }
-        const tick = Math.floor(a.timer / 0.9) !== Math.floor((a.timer - dt) / 0.9);
-        if (playingDead) B.still += dt;
+        this.standOver(a, 1.35, dt);
+        const still = this.stillOnGround();
+        if (still) B.still += dt;
         else B.still = Math.max(0, B.still - dt * 2);
-        if (tick) {
-          g.survival.damage(playingDead ? 4 : 12, 'a grizzly attack (simulated)');
-          g.flashDamage();
-          if (Math.random() < 0.5) g.audio.bear(!playingDead, 0, 0.8);
+        // Fighting back: right when the attack goes on; early, it is struggling and keeps it attacking.
+        if (g.input.consume('MouseLeft')) {
+          g.player.shake(0.5);
+          if (a.timer > 6) {
+            B.fight++;
+            g.audio.bear(true, 0, 0.9);
+          } else B.still = 0;
         }
-        // A defensive attack: it ends once you are no threat (or after a while regardless).
-        if (B.still > 4.5 || a.timer > 9) {
-          if (B.still > 4.5 && !B.recorded) this.recordBear('played-dead');
-          else if (!B.recorded) this.recordBear('fought');
+        const biting = !still || B.still < 1.2;
+        this.setAct(a, biting ? 'bite' : 'sniff');
+        const ph = a.pose?.t ?? a.timer;
+        const crossed = Math.floor((ph - BITE_HIT * BITE_PERIOD) / BITE_PERIOD) !== Math.floor((ph - dt - BITE_HIT * BITE_PERIOD) / BITE_PERIOD);
+        if (biting && crossed && ph > BITE_PERIOD * BITE_HIT) {
+          g.survival.damage(still ? 3 : 6, 'a grizzly attack (simulated)');
+          g.flashDamage();
+          g.player.shake(0.6);
+          if (Math.random() < 0.5) g.audio.bear(!still, 0, 0.8);
+        }
+        if (!B.prolongTold && a.timer > 6 && B.still < 1) {
+          B.prolongTold = true;
+          g.hud.notify('The attack is not stopping. Fight back: hit it in the face (left click), as hard as you can.', 'alert', 6000);
+        }
+        if (B.still > 4.5) {
+          if (!B.recorded) this.recordBear('played-dead');
           this.bearLeaves(a, 120);
-          g.hud.notify(B.still > 4.5 ? 'The bear sniffs at you, huffs, and moves off. Stay still until it is gone.' : 'The bear breaks off and moves away.', 'alert', 6000);
+          g.hud.notify('The bear sniffs at you, huffs and moves off. Stay down and keep still until it has gone.', 'alert', 7000);
+        } else if (B.fight >= 5) {
+          if (!B.recorded) this.recordBear('fought-back');
+          this.bearLeaves(a, 120);
+          g.hud.notify('It flinches from the blows and backs off. Stay down until it has gone.', 'alert', 6000);
+        } else if (a.timer > 16) {
+          if (!B.recorded) this.recordBear('fought');
+          this.bearLeaves(a, 120);
+          g.hud.notify('The bear breaks off and moves away.', 'alert', 6000);
         }
         return;
       }
       case 'leave': {
         a.timer -= dt;
         if (!a.target) a.target = a.home.clone();
-        a.speed = SPEED.grizzly.walk * 1.4;
-        this.play(a, 'walk');
-        this.syncGait(a, 'walk');
+        this.setAct(a, '');
+        this.locomote(a, SPEED.grizzly.walk * 1.4);
         if (a.timer <= 0 && d > 70) {
           a.mode = 'graze';
           a.timer = this.rng.range(5, 12);
         }
-        // Still too close and the player comes at it again.
-        if (a.timer < 60 && d < 10) this.startCharge(a);
+        // Still close and the player comes at it again.
+        if (a.timer < 60 && d < 10 && !this.downed) this.startCharge(a);
         return;
       }
       case 'alert': {
-        a.speed = 0;
-        a.target = null;
-        this.play(a, 'idle');
-        const want = Math.atan2(p.x - a.pos.x, p.z - a.pos.z);
-        let dy = want - a.yaw;
-        while (dy > Math.PI) dy -= Math.PI * 2;
-        while (dy < -Math.PI) dy += Math.PI * 2;
-        a.yaw += Math.max(-dt * 1.2, Math.min(dt * 1.2, dy));
+        this.setAct(a, d < 35 ? 'threat' : '');
         if (B.huff <= 0) {
           B.huff = this.rng.range(3, 6);
           g.audio.bear(false, this.pan(a), THREE.MathUtils.clamp(40 / Math.max(10, d), 0.2, 1));
@@ -658,21 +795,47 @@ export class Wildlife {
           g.hud.notify('You ran, and it is chasing you. You cannot outrun a bear.', 'alert', 5000);
           return;
         }
+        const closing = d < B.lastDist - 0.3 * dt && B.follow <= 0;
+        if (B.follow > 0) {
+          // Following you. ADF&G and NPS: if the bear follows, stop and hold your ground.
+          B.follow -= dt;
+          a.target = p.clone();
+          this.locomote(a, 1.3);
+          if (!g.player.moving) {
+            B.heldT += dt;
+            B.calm += dt * 1.5;
+            if (B.heldT > 1.6) B.follow = 0;
+          }
+          if (d < 13) B.follow = 0;
+          if (B.follow <= 0) a.target = null;
+        } else {
+          a.target = null;
+          this.locomote(a, 0);
+          this.face(a, p, 1.2, dt);
+        }
         if (d < 18 && !B.bluffed) {
-          a.mode = 'bluff';
-          a.chargeT = 0;
-          g.audio.bear(true, this.pan(a), 1);
+          this.startBluff(a);
           return;
         }
-        if (d < 11) {
+        if (d < 11 && closing) {
           this.startCharge(a);
           return;
         }
-        // Backing away slowly while it watches calms it.
-        if (d > B.lastDist + 0.02 * dt * 60 && !g.player.sprinting) B.calm += dt;
-        else if (d < B.lastDist - 0.02) B.calm = Math.max(0, B.calm - dt * 0.5);
+        // Backing away slowly while it watches calms it (less while it is following).
+        if (d > B.lastDist + 0.02 * dt * 60 && !g.player.sprinting) B.calm += dt * (B.follow > 0 ? 0.3 : 1);
+        else if (closing) B.calm = Math.max(0, B.calm - dt * 0.5);
         B.lastDist = d;
         a.timer += dt;
+        // Sometimes it follows a few steps.
+        if (B.follow <= 0 && B.follows < 2 && d > 15 && d < 45 && a.timer > 3 && B.calm > 1 && B.calm < 5 && this.rng.next() < dt * 0.15) {
+          B.follow = this.rng.range(3, 5);
+          B.follows++;
+          B.heldT = 0;
+          if (!B.followTold) {
+            B.followTold = true;
+            g.hud.notify('It is following you. Stop, and hold your ground.', 'alert', 5000);
+          }
+        }
         if (d > 70 || B.calm > 6 || (a.timer > 30 && d > 30)) {
           if (!B.recorded && B.calm > 3) this.recordBear('backed-away');
           this.bearLeaves(a, 30);
@@ -681,6 +844,7 @@ export class Wildlife {
       }
       default: {
         // Roaming near its den, digging at the snow.
+        this.setAct(a, '');
         this.browse(a, dt, 70);
         if (a.mode === 'walk') a.speed = SPEED.grizzly.walk;
         const noticed = d < (g.player.sprinting ? 80 : g.player.crouching ? 30 : 55);
@@ -699,20 +863,33 @@ export class Wildlife {
     }
   }
 
+  private startBluff(a: Animal) {
+    const B = this.bear;
+    a.mode = 'bluff';
+    a.chargeT = 0;
+    B.stage = 0;
+    B.held = 0;
+    // ADF&G: a charging bear might come within a few feet before running off.
+    B.stopAt = this.rng.range(2.4, 4.5);
+    this.g.audio.bear(true, this.pan(a), 1);
+  }
+
   private startCharge(a: Animal) {
     a.mode = 'charge';
     a.chargeT = 0;
     this.g.audio.bear(true, this.pan(a), 1);
   }
 
+  /** Walk off, away from the player first (its den may lie the other way), then home. */
   private bearLeaves(a: Animal, seconds: number) {
+    const p = this.g.player.position;
+    const away = Math.atan2(a.pos.x - p.x, a.pos.z - p.z) + this.rng.range(-0.4, 0.4);
     a.mode = 'leave';
     a.timer = seconds;
-    a.target = null;
-    this.pinned = false;
+    a.target = new THREE.Vector3(THREE.MathUtils.clamp(a.pos.x + Math.sin(away) * 60, -185, 185), 0, THREE.MathUtils.clamp(a.pos.z + Math.cos(away) * 60, -185, 185));
   }
 
-  private recordBear(choice: 'backed-away' | 'ran' | 'played-dead' | 'fought' | 'shot') {
+  private recordBear(choice: 'backed-away' | 'ran' | 'played-dead' | 'fought' | 'fought-back' | 'shot') {
     if (this.bear.recorded) return;
     this.bear.recorded = true;
     this.g.decisions.record('bear-encounter', choice);
@@ -764,74 +941,165 @@ export class Wildlife {
     a.target = new THREE.Vector3(a.home.x + Math.cos(ang) * rr, 0, a.home.z + Math.sin(ang) * rr);
   }
 
-  /** The moose: browse, and defend its space when crowded (ADF&G warning signs). */
+  /**
+   * The moose (ADF&G, "What to Do About Aggressive Moose"): when crowded it
+   * stops feeding, lays its ears back and raises its hackles, and may walk
+   * slowly toward you. Most charges are bluffs, but don't wait to find out: run
+   * and get behind something solid such as a tree; it won't chase far, and you
+   * can run round a tree faster than it can. It kicks forward with its front
+   * hooves; if it knocks you down it may stomp and kick: curl up, protect your
+   * head and hold still, and don't get up until it is a safe distance away.
+   */
   private moose_(a: Animal, d: number, dt: number) {
     const g = this.g;
     const p = g.player.position;
-    if (a.mode === 'charge') {
-      a.chargeT += dt;
-      a.target = p.clone();
-      a.speed = SPEED.moose.run;
-      this.play(a, 'run', 0.2);
-      this.syncGait(a, 'run');
-      if (d < 1.9) {
-        // Contact: knocked down (simulated).
-        g.survival.damage(28, 'a moose charge (simulated)');
-        g.survival.stamina = 0;
-        g.hud.notify('The moose knocked you into the snow (simulated injury)', 'alert', 6000);
-        this.endCharge(a);
-        this.recordMoose('charged');
-      } else if (a.chargeT > 4.5 || d > 28 || this.treeBetween(a.pos, p)) {
-        this.endCharge(a);
-        this.recordMoose('charged');
+    const M = this.moose;
+    switch (a.mode) {
+      case 'charge': {
+        a.chargeT += dt;
+        a.target = p.clone();
+        this.setAct(a, 'threat');
+        // A trunk right by you, between you and it, once it is close.
+        const blocked = d < 8 && this.treeBetween(a.pos, p);
+        if (M.bluff) {
+          // A bluff: it pulls up short (or at the tree), stamps, and stands its ground.
+          if (blocked || d < M.stopAt + (a.vel * a.vel) / (2 * DECEL.moose)) {
+            a.mode = 'alert';
+            a.target = null;
+            this.locomote(a, 0);
+            M.bluff = false;
+            M.stampT = STRIKE_PERIOD * 1.1;
+            M.graceT = 3;
+            a.crowd = 2;
+            g.hud.notify('It pulled up short and stamped: a bluff. Most moose charges are, but do not wait to find out. Get away from it.', 'alert', 6500);
+          } else this.locomote(a, SPEED.moose.run * 0.9);
+          return;
+        }
+        if (blocked) {
+          // You are round the tree: it slows, trying to get at you.
+          M.blockT += dt;
+          this.locomote(a, 1.6);
+          if (!M.coverTold) {
+            M.coverTold = true;
+            g.hud.notify('Keep the trunk between you. You can get round a tree faster than it can.', 'alert', 5000);
+          }
+        } else {
+          M.blockT = Math.max(0, M.blockT - dt * 0.5);
+          this.locomote(a, SPEED.moose.run);
+        }
+        if (d < 2.1 && !blocked) {
+          // Contact: it strikes with its front hooves and you go down.
+          a.mode = 'maul';
+          a.timer = 0;
+          a.vel = Math.min(a.vel, 1);
+          M.still = 0;
+          M.safeTold = false;
+          g.survival.damage(20, 'a moose attack (simulated)');
+          g.survival.stamina = 0;
+          this.knockDown(a);
+          g.hud.notify('The moose struck you down and is stomping. Curl up: hold C, protect your head and keep still.', 'alert', 7000);
+          return;
+        }
+        // ADF&G: they won't chase you very far.
+        if (M.blockT > 2.5 || (a.chargeT > 4 && d > 6) || Math.hypot(a.pos.x - M.from.x, a.pos.z - M.from.z) > 30) {
+          this.recordMoose('took-cover');
+          this.mooseLeaves(a);
+          g.hud.notify('The moose gives up and turns away. Keep well clear of it.', 'alert', 5000);
+        }
+        return;
       }
-      return;
-    }
-    // Spooked by a shot: trots off.
-    if (a.mode === 'flee') {
-      a.timer -= dt;
-      this.runOff(a, a.bleed > 0 ? 0.8 : 0.6);
-      // Then it slows and stands (a wounded one beds down where it stops).
-      if (a.timer <= 0) {
-        a.mode = a.bleed > 0 ? 'idle' : 'graze';
-        a.home = a.pos.clone();
-        a.timer = this.rng.range(4, 10);
-        a.target = null;
+      case 'maul': {
+        // Over you, striking and stomping, until you are clearly no threat.
+        a.timer += dt;
+        this.standOver(a, 1.7, dt);
+        const still = this.stillOnGround();
+        if (still) M.still += dt;
+        else M.still = Math.max(0, M.still - dt * 2);
+        const striking = !still || M.still < 1;
+        this.setAct(a, striking ? 'strike' : 'threat');
+        const ph = a.pose?.t ?? a.timer;
+        const crossed = Math.floor((ph - STRIKE_HIT * STRIKE_PERIOD) / STRIKE_PERIOD) !== Math.floor((ph - dt - STRIKE_HIT * STRIKE_PERIOD) / STRIKE_PERIOD);
+        if (striking && crossed && ph > STRIKE_PERIOD * STRIKE_HIT) {
+          g.survival.damage(still ? 3 : 9, 'a moose attack (simulated)');
+          g.flashDamage();
+          g.player.shake(0.8);
+        }
+        if (M.still > 3.2 || a.timer > 9) {
+          this.recordMoose(M.still > 3.2 ? 'curled-up' : 'charged');
+          this.mooseLeaves(a);
+          g.hud.notify(M.still > 3.2 ? 'It stands over you, ears back, then walks off. Stay curled up until it is well away.' : 'The moose leaves you in the snow and walks off. Stay down until it is well away.', 'alert', 7000);
+        }
+        return;
       }
-      return;
+      case 'leave': {
+        // Walks off and goes back to browsing well away from you.
+        a.timer -= dt;
+        this.setAct(a, a.timer > 20 ? 'threat' : '');
+        this.locomote(a, SPEED.moose.walk * 1.1);
+        if (!a.target || a.timer <= 0) {
+          a.mode = 'graze';
+          a.home = a.pos.clone();
+          a.crowd = 0;
+          a.timer = this.rng.range(6, 12);
+          this.locomote(a, 0);
+        }
+        return;
+      }
+      case 'flee': {
+        // Spooked by a shot: trots off, then slows and stands (a wounded one beds down where it stops).
+        a.timer -= dt;
+        this.setAct(a, '');
+        this.runOff(a, a.bleed > 0 ? 0.8 : 0.6);
+        if (a.timer <= 0) {
+          a.mode = a.bleed > 0 ? 'idle' : 'graze';
+          a.home = a.pos.clone();
+          a.timer = this.rng.range(4, 10);
+          a.target = null;
+          this.locomote(a, 0);
+        }
+        return;
+      }
     }
     // Crowded? ADF&G: too close if it stops what it is doing, lays its ears back, licks its lips or raises its hackles.
-    const near = d < 22;
-    if (near) {
+    if (d < 22 && !this.downed) {
       if (a.mode !== 'alert') {
         a.mode = 'alert';
-        a.speed = 0;
         a.target = null;
-        this.play(a, 'idle');
+        M.lastD = d;
         if (!this.moose.alerted) {
           this.moose.alerted = true;
           this.m.thought('A moose. It has stopped feeding and is watching me.', 4500);
         }
       }
-      // Turn to face the player.
-      const want = Math.atan2(p.x - a.pos.x, p.z - a.pos.z);
-      let dy = want - a.yaw;
-      while (dy > Math.PI) dy -= Math.PI * 2;
-      while (dy < -Math.PI) dy += Math.PI * 2;
-      a.yaw += Math.max(-dt * 1.5, Math.min(dt * 1.5, dy));
-      a.crowd += dt * (d < 9 ? 2.5 : d < 14 ? 1 : 0.2);
+      // Backing off calms it; staying close (or coming closer) winds it up.
+      const retreating = d > M.lastD + 0.5 * dt && a.vel < 0.2;
+      M.lastD = d;
+      M.graceT = Math.max(0, M.graceT - dt);
+      if (retreating) a.crowd = Math.max(0, a.crowd - dt * 1.2);
+      else a.crowd += dt * (d < 9 ? 2.5 : d < 14 ? 1 : 0.2);
+      if (M.stampT > 0) {
+        M.stampT -= dt;
+        this.setAct(a, 'strike');
+      } else this.setAct(a, a.crowd > 1.5 ? 'threat' : '');
+      if (a.crowd > 3.5 && d > 7.5 && M.stampT <= 0) {
+        // ADF&G: a moose that sees you and walks slowly towards you is not trying to be your friend.
+        a.target = p.clone();
+        this.locomote(a, 0.8);
+      } else {
+        a.target = null;
+        this.locomote(a, 0);
+        this.face(a, p, 1.5, dt);
+      }
       if (a.crowd > 2.5 && !this.told.signs) {
         this.told.signs = true;
-        g.hud.notify('Its ears are back and the hair on its neck is up. Too close.', 'alert', 5000);
+        g.hud.notify('Its ears are back and the hair on its hump is up. It is coming toward you. Too close.', 'alert', 5000);
       }
-      if (a.crowd > 6 || d < 5) {
-        a.mode = 'charge';
-        a.chargeT = 0;
-        g.hud.notify('The moose is charging. Run, and get a tree between you!', 'alert', 4000);
-      }
+      if (a.crowd > 6.5 || (d < 5 && !retreating && M.graceT <= 0)) this.mooseCharge(a, d > 6);
       return;
     }
     if (a.mode === 'alert') {
+      this.setAct(a, '');
+      this.locomote(a, 0);
       a.crowd = Math.max(0, a.crowd - dt);
       if (d > 32) {
         if (!this.moose.recorded) this.recordMoose('gave-space');
@@ -840,9 +1108,30 @@ export class Wildlife {
       }
       return;
     }
+    this.setAct(a, '');
     this.browse(a, dt, 30);
   }
 
+  /** It charges: a bluff (ADF&G: most charges are) or the real thing. */
+  private mooseCharge(a: Animal, mayBluff: boolean) {
+    const M = this.moose;
+    a.mode = 'charge';
+    a.chargeT = 0;
+    M.bluff = mayBluff && this.rng.next() < 0.7;
+    M.stopAt = this.rng.range(3.5, 6);
+    M.blockT = 0;
+    M.from.copy(a.pos);
+    this.g.hud.notify('The moose is charging. Run, and get behind a tree!', 'alert', 4000);
+  }
+
+  /** Walk off, away from the player, and go back to browsing there. */
+  private mooseLeaves(a: Animal) {
+    const p = this.g.player.position;
+    const away = Math.atan2(a.pos.x - p.x, a.pos.z - p.z) + this.rng.range(-0.5, 0.5);
+    a.mode = 'leave';
+    a.timer = 30;
+    a.target = new THREE.Vector3(THREE.MathUtils.clamp(a.pos.x + Math.sin(away) * 35, -185, 185), 0, THREE.MathUtils.clamp(a.pos.z + Math.cos(away) * 35, -185, 185));
+  }
   /** A trunk close to the player, between them and the moose. */
   private treeBetween(from: THREE.Vector3, to: THREE.Vector3): boolean {
     const dx = to.x - from.x;
@@ -857,16 +1146,7 @@ export class Wildlife {
     return false;
   }
 
-  private endCharge(a: Animal) {
-    a.mode = 'alert';
-    a.crowd = 0;
-    a.speed = 0;
-    a.target = null;
-    a.home = a.pos.clone();
-    this.play(a, 'idle');
-  }
-
-  private recordMoose(choice: 'gave-space' | 'charged') {
+  private recordMoose(choice: 'gave-space' | 'took-cover' | 'curled-up' | 'charged') {
     if (this.moose.recorded) return;
     this.moose.recorded = true;
     this.g.decisions.record('moose-encounter', choice);

@@ -189,6 +189,14 @@ describe('Bear and hunting decisions', () => {
     expect(DECISIONS['bear-encounter'].evaluate(ctx, 'ran').verdict).toBe('poor');
     expect(DECISIONS['bear-encounter'].evaluate(ctx, 'backed-away').verdict).toBe('strong');
     expect(DECISIONS['bear-encounter'].evaluate(ctx, 'played-dead').verdict).toBe('sound');
+    expect(DECISIONS['bear-encounter'].evaluate(ctx, 'fought-back').verdict).toBe('sound');
+    expect(DECISIONS['bear-encounter'].evaluate(ctx, 'fought').verdict).toBe('risky');
+  });
+
+  it('moose: giving space beats getting away, which beats curling up, which beats struggling', () => {
+    const ctx = {} as never;
+    const v = (c: string) => DECISIONS['moose-encounter'].evaluate(ctx, c).verdict;
+    expect([v('gave-space'), v('took-cover'), v('curled-up'), v('charged')]).toEqual(['strong', 'sound', 'risky', 'poor']);
   });
 
   it('a clean shot is strong up close and only sound past 200 yards; a wounding shot is poor', () => {

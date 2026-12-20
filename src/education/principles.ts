@@ -59,6 +59,7 @@ export const SRC = {
   adfgMaintenance: { title: 'Firearm Maintenance', publisher: 'Alaska Department of Fish and Game', url: 'https://www.adfg.alaska.gov/index.cfm?adfg=hunting.maintenance' },
   adfgHunterEd: { title: 'Hunter Education Online Teaching Guide', publisher: 'Alaska Department of Fish and Game', url: 'https://www.adfg.alaska.gov/static/education/hunter/instructor/pdfs/mz_online_teaching_guide.pdf' },
   adfgDiseases: { title: 'Common Wildlife Diseases and Parasites', publisher: 'Alaska Department of Fish and Game', url: 'https://adfg.alaska.gov/static/species/nonnative/pets/pdfs/common_wildlife_diseases_parasites.pdf' },
+  adfgAggressiveMoose: { title: 'What to Do About Aggressive Moose', publisher: 'Alaska Department of Fish and Game', url: 'https://www.adfg.alaska.gov/index.cfm?adfg=livewith.aggressivemoose' },
   adfgMooseSafety: { title: 'Staying Safe in Moose Country', publisher: 'Alaska Department of Fish and Game', url: 'https://www.adfg.alaska.gov/static/species/speciesinfo/moose/pdfs/staying-safe-in-moose-country-rack-card.pdf' },
   usfsHood: { title: 'Mt. Hood National Forest — Safety and Outdoor Ethics', publisher: 'USDA Forest Service', url: 'https://www.fs.usda.gov/r06/mthood/safety-ethics' },
 } satisfies Record<string, Source>;
@@ -210,16 +211,16 @@ export const PRINCIPLES: Record<string, Principle> = {
   'moose-space': {
     id: 'moose-space',
     title: 'Give moose lots of space',
-    claim: 'Moose defend their space, especially in winter when snow is deep and food is scarce. You are too close if a moose stops what it is doing, puts its ears back, licks its lips or raises its neck hair. A moose moving toward you is a warning. Unlike with bears, it is okay to run from a moose: get behind something solid, such as a tree.',
-    sources: [SRC.adfgMooseSafety],
-    gameNote: 'The moose in the game is a simple animation. When it charges and how far it chases are game values.',
+    claim: 'Moose defend their space, especially in winter when snow is deep and food is scarce. You are too close if a moose stops what it is doing, puts its ears back, licks its lips or raises the hair on its hump. A moose walking toward you is a warning. Most charges are bluffs, but do not wait to find out: unlike with bears, run, and get behind something solid such as a tree. A moose will not chase you far, and you can get round a tree faster than it can. If it knocks you down, curl up, protect your head with your hands and hold still; do not get up until it has moved a safe distance away, or it may attack again.',
+    sources: [SRC.adfgMooseSafety, SRC.adfgAggressiveMoose],
+    gameNote: 'In the game, crouching and keeping still stands in for curling up. When the moose charges, how often a charge is a bluff, how far it chases, the injuries and what counts as a safe distance are game values.',
   },
   'bear-safety': {
     id: 'bear-safety',
     title: 'Meeting a bear: do not run',
-    claim: 'Bears can be active in any month, and a bear disturbed in its winter den may leave it. If you meet one, face it, stand your ground and talk to it calmly, then back away slowly; if it follows, stop and hold your ground. Do not run: you cannot outrun a bear. A bear may bluff charge and turn away at the last second. If a brown or grizzly bear attacks, play dead: lie flat on your stomach, hands clasped behind your neck, legs spread, and stay still until it leaves. If the attack goes on, fight back hard.',
+    claim: 'Bears can be active in any month, and a bear disturbed in its winter den may leave it. If you meet one, face it, stand your ground and talk to it calmly, then back away slowly; if it follows, stop and hold your ground. Do not run: you cannot outrun a bear, and like a dog it chases what flees. A bear may bluff charge, coming within a few feet before it turns away. If a brown or grizzly bear makes contact, play dead: lie flat on your stomach, hands clasped behind your neck, legs spread, and stay still until it leaves; if you move and it sees or hears you, it may come back. If the attack goes on, fight back hard.',
     sources: [SRC.adfgBearCountry, SRC.npsBears, SRC.usfwsBrownBear],
-    gameNote: 'In the game, crouching and keeping still stands in for playing dead. When the bear notices you, bluffs, charges or leaves, and the injuries, are game values.',
+    gameNote: 'In the game, crouching and keeping still stands in for playing dead, and left click for fighting back. When the bear notices you, follows, bluffs, charges or leaves, when an attack counts as prolonged, and the injuries, are game values.',
   },
   'hunting-ethics': {
     id: 'hunting-ethics',

@@ -24,6 +24,11 @@ export class Player {
   /** Extra view rotation (rifle sway and recoil), radians: not part of where the player faces. */
   readonly viewOffset = { pitch: 0, yaw: 0 };
   onGround = true;
+  /** Knocked down, lying in the snow (set by the game from the wildlife). */
+  down = false;
+  private downK = 0;
+  private shakeK = 0;
+  private time = 0;
   crouching = false;
   sprinting = false;
   moving = false;
@@ -196,17 +201,29 @@ export class Player {
     }
 
     // Head bob & eye height
-    const targetEye = this.crouching ? 1.05 : this.eyeHeight;
-    this.smoothedEye = lerp(this.smoothedEye, targetEye, 1 - Math.exp(-10 * dt));
+    this.time += dt;
+    this.downK = lerp(this.downK, this.down ? 1 : 0, 1 - Math.exp(-(this.down ? 9 : 3) * dt));
+    this.shakeK = Math.max(0, this.shakeK - dt * 2.2);
+    const targetEye = this.down ? 0.32 : this.crouching ? 1.05 : this.eyeHeight;
+    this.smoothedEye = lerp(this.smoothedEye, targetEye, 1 - Math.exp(-(this.down ? 14 : this.downK > 0.05 ? 3 : 10) * dt));
     this.landingDip = lerp(this.landingDip, 0, 1 - Math.exp(-6 * dt));
     const bobAmt = settings.reducedMotion ? 0 : settings.headBob * (this.sprinting ? 1 : 0.55) * (this.moving ? 1 : 0);
     const targetBob = new THREE.Vector3(Math.cos(this.bobPhase * 0.5) * 0.035 * bobAmt, Math.abs(Math.sin(this.bobPhase * 0.5)) * 0.05 * bobAmt, 0);
     this.bob.lerp(targetBob, 1 - Math.exp(-12 * dt));
   }
 
+  /** A jolt to the view (0..1), from a blow. */
+  shake(amount: number) {
+    this.shakeK = Math.max(this.shakeK, Math.min(1, amount));
+  }
+
   applyCamera(cam: THREE.PerspectiveCamera) {
     cam.position.set(this.position.x, this.position.y + this.smoothedEye - this.landingDip, this.position.z);
-    cam.rotation.set(clamp(this.pitch + this.viewOffset.pitch, -1.5, 1.5), this.yaw + this.viewOffset.yaw, 0, 'YXZ');
+    // A jolt from a blow, and the tilted view of someone lying in the snow.
+    const k = this.shakeK * this.shakeK * 0.06;
+    const sx = k * Math.sin(this.time * 37);
+    const sy = k * Math.sin(this.time * 29 + 1.3);
+    cam.rotation.set(clamp(this.pitch + this.viewOffset.pitch + sx, -1.5, 1.5), this.yaw + this.viewOffset.yaw + sy, this.downK * 0.32 + k * 0.5 * Math.sin(this.time * 23), 'YXZ');
     // bob in camera space
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     cam.position.addScaledVector(right, this.bob.x);
